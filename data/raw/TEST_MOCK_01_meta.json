@@ -1,0 +1,16 @@
+{
+  "session_id": "TEST_MOCK_01",
+  "started_at_utc": "2026-12-13T17:01:59.086816+00:00",
+  "ended_at_utc": "2026-12-13T17:18:08.172143+00:00",
+  "source": "mock",
+  "location": "Lab A",
+  "ventilation": "AC",
+  "warmup_seconds": 5,
+  "recovery_tolerance_adc": 80.0,
+  "notes": "",
+  "trial_counts": {
+    "normal": 1
+  },
+  "accepted_samples": 968,
+  "rejected_samples": 0
+}

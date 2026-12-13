@@ -218,3 +218,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AeroGuard local runtime files & secrets
+config/.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# PlatformIO (VS Code ESP32 build cache)
+.pio/

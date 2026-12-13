@@ -91,7 +91,7 @@ Feature extraction (sliding window)
 
 | ID | Component | Technology | Responsibility |
 | --- | --- | --- | --- |
-| CMP-1 | Sensor node firmware | Arduino C++ on ESP32 | Sample sensors, send telemetry, drive LED and buzzer |
+| CMP-1 | Sensor node firmware | ESP32 C++ (VS Code + PlatformIO) | Sample sensors, send telemetry, drive LED and buzzer |
 | CMP-2 | Backend service | Python, FastAPI, Pydantic | Ingest, validate, store, run the reasoning pipeline, expose an API |
 | CMP-3 | Reasoning pipeline | scikit-learn, scikit-fuzzy | Features, classifier, fuzzy inference, decision rules, explanations |
 | CMP-4 | Dashboard | Streamlit | Status, trends, explanations, review actions, event history |
@@ -470,7 +470,7 @@ These map to Section 8 of the Project Instruction.
 - No ignition and no open flame in any test or demonstration. Smoke is shown by replay unless a suitable facility is approved.
 - Physical tests follow a procedure approved by the lecturer or laboratory staff: small fixed releases, ventilation, and no direct spray onto the sensor.
 - Team of three. Deadlines: design 21 December 2026; prototype, report and presentation 21 January 2027.
-- Technology stack: Arduino C++, Python, scikit-learn, scikit-fuzzy, FastAPI, Pydantic, Streamlit, pytest, GitHub.
+- Technology stack: ESP32 C++ (VS Code + PlatformIO), Python, scikit-learn, scikit-fuzzy, FastAPI, Pydantic, Streamlit, pytest, GitHub.
 
 ### 8.2 Assumptions
 
