@@ -1,0 +1,21 @@
+# AeroGuard Hybrid Fusion & Safety Override Configuration (FR-DR-01 to FR-DR-05)
+
+override_gas_dev_pct: 60.0
+
+fusion_table:
+  normal:
+    low: "NORMAL"
+    moderate: "REVIEW_REQUIRED"
+    high: "REVIEW_REQUIRED"
+  interference:
+    low: "MONITORING"
+    moderate: "REVIEW_REQUIRED"
+    high: "REVIEW_REQUIRED"
+  gas:
+    low: "REVIEW_REQUIRED"
+    moderate: "ALERT"
+    high: "ALERT"
+  smoke:
+    low: "REVIEW_REQUIRED"
+    moderate: "ALERT"
+    high: "ALERT"

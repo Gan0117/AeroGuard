@@ -1,0 +1,20 @@
+# AeroGuard System Configuration (NFR-M-06, NFR-S-07)
+# Values marked provisional in docs/requirement.md v0.2 are externalized here.
+
+config_version: "0.2"
+active_configuration: "hybrid"  # fixed_threshold | ml_only | hybrid | fuzzy_only
+
+device_health:
+  warmup_seconds: 60
+  stale_g_seconds: 5
+  stale_th_seconds: 10
+  pinned_g_count: 5
+
+window:
+  window_seconds: 10
+  hop_seconds: 1
+  min_completeness: 0.8
+
+decision:
+  mute_duration_seconds: 300
+  episode_end_non_alert_windows: 3

@@ -1,0 +1,91 @@
+# AeroGuard Mamdani Fuzzy Inference Configuration (FR-FZ-01 to FR-FZ-08)
+# Provisional membership parameters matching Simulation/fuzzy_rule_simulation.py
+
+universes:
+  gas_dev:
+    min: 0.0
+    max: 100.0
+    step: 0.5
+  gas_rate:
+    min: 0.0
+    max: 10.0
+    step: 0.05
+  hum_rate:
+    min: 0.0
+    max: 5.0
+    step: 0.05
+  temp_rate:
+    min: 0.0
+    max: 6.0
+    step: 0.05
+  aps:
+    min: 0.0
+    max: 100.0
+    step: 1.0
+
+membership_functions:
+  gas_dev:
+    low:
+      type: "trapmf"
+      params: [0.0, 0.0, 5.0, 15.0]
+    moderate:
+      type: "trimf"
+      params: [10.0, 25.0, 45.0]
+    high:
+      type: "trapmf"
+      params: [35.0, 55.0, 100.0, 100.0]
+  gas_rate:
+    slow:
+      type: "trapmf"
+      params: [0.0, 0.0, 0.3, 1.0]
+    rapid:
+      type: "trapmf"
+      params: [0.5, 2.0, 10.0, 10.0]
+  hum_rate:
+    stable:
+      type: "trapmf"
+      params: [0.0, 0.0, 0.2, 0.6]
+    rapid:
+      type: "trapmf"
+      params: [0.4, 1.0, 5.0, 5.0]
+  temp_rate:
+    stable:
+      type: "trapmf"
+      params: [0.0, 0.0, 0.5, 1.5]
+    rising:
+      type: "trapmf"
+      params: [1.0, 2.5, 6.0, 6.0]
+  aps:
+    low:
+      type: "trapmf"
+      params: [0.0, 0.0, 15.0, 35.0]
+    moderate:
+      type: "trimf"
+      params: [30.0, 50.0, 70.0]
+    high:
+      type: "trapmf"
+      params: [65.0, 85.0, 100.0, 100.0]
+
+aps_bands:
+  low_max: 35.0
+  moderate_max: 65.0
+
+rules:
+  R1:
+    description: "Gas-sensor response and its rate of change remained low while humidity stayed stable."
+    consequent: "low"
+  R2:
+    description: "Gas-sensor response stayed low while humidity rose rapidly and temperature remained stable."
+    consequent: "low"
+  R3:
+    description: "Gas-sensor response increased rapidly while temperature remained stable."
+    consequent: "high"
+  R4:
+    description: "Gas-sensor response was elevated while temperature rose."
+    consequent: "high"
+  R5:
+    description: "Gas-sensor response remained moderately elevated with a slow rate of change and stable temperature."
+    consequent: "moderate"
+  R6:
+    description: "Gas-sensor response reached a high level relative to clean air."
+    consequent: "high"
