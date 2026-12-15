@@ -48,9 +48,9 @@ Copy `config/.env.example` to `.env` in the repository root and fill in local va
 | --- | :---: | --- |
 | MQ-2 Analogue Out (`AO`) | `GPIO 34` | **Must pass through a voltage divider (`10 kΩ` series, `15 kΩ` to GND)** |
 | DHT22 `DATA` | `GPIO 4` | Use `10 kΩ` pull-up if using a bare DHT22 sensor |
-| Green LED (`NORMAL`) | `GPIO 25` | Optional during initial data collection |
-| Yellow LED (`MONITORING` / `REVIEW_REQUIRED` / `WARMING_UP`) | `GPIO 26` | Optional during initial data collection |
-| Red LED (`ALERT` / `FAULT` / `UNAVAILABLE`) | `GPIO 27` | Optional during initial data collection |
+| RGB LED — Red Anode (via `220 Ω`) | `GPIO 25` | Single common-cathode RGB LED; optional during initial data collection |
+| RGB LED — Green Anode (via `220 Ω`) | `GPIO 26` | Single common-cathode RGB LED; optional during initial data collection |
+| RGB LED — Blue Anode (via `220 Ω`) | `GPIO 27` | Single common-cathode RGB LED; optional during initial data collection |
 | Active Buzzer (`ALERT` only, when not muted) | `GPIO 14` | Optional during initial data collection |
 
 ### Pre-Connection Safety Check (`FR-SN-01`)
@@ -168,7 +168,7 @@ AeroGuard/
 ├── config/                    # YAML configs & .env.example (never commit real .env)
 ├── src/aeroguard/
 │   ├── schemas.py             # Shared Pydantic contracts (Section 5)
-│   ├── backend/               # Module 1: FastAPI, health monitor, SQLite, replay
+│   ├── backend/               # Module 1: FastAPI, health monitor, SQLite, replay, serial_bridge
 │   ├── ml/                    # Module 2: record.py, features, ML classifier, baselines, eval
 │   ├── reasoning/             # Module 3: Mamdani fuzzy engine, decision rules, explanations
 │   └── dashboard/             # Module 3: Streamlit dashboard

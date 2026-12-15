@@ -12,12 +12,18 @@
  *   - adafruit/DHT sensor library
  *   - adafruit/Adafruit Unified Sensor
  *
- * Serial settings:
+ * Serial settings (USB Serial only):
  *   - 115200 baud, newline-delimited JSON telemetry at 1 Hz.
- *   - Optional incoming status command from backend/PC:
+ *   - Incoming status command from backend/PC via local serial bridge:
  *       STATUS:<STATE>:<MUTED>\n
  *     where <STATE> is NORMAL|MONITORING|REVIEW_REQUIRED|ALERT|WARMING_UP|FAULT|UNAVAILABLE
  *     and <MUTED> is 0 or 1.
+ *
+ * Indicator hardware (single common-cathode RGB LED + active buzzer):
+ *   - GPIO 25: Red anode (via 220 Ohm)
+ *   - GPIO 26: Green anode (via 220 Ohm)
+ *   - GPIO 27: Blue anode (via 220 Ohm)
+ *   - GPIO 14: Active buzzer (pulsing beep ONLY in ALERT when not muted)
  */
 
 #include <Arduino.h>
@@ -28,12 +34,12 @@ static const char* DEVICE_ID  = "esp32-node-01";
 static const char* FW_VERSION = "0.1.0";
 
 // Pin mapping (adjust if your wiring differs)
-static const int PIN_MQ2_ADC = 34;   // Input-only ADC1 pin (safe with Wi-Fi)
+static const int PIN_MQ2_ADC = 34;   // Input-only ADC1 pin
 static const int PIN_DHT22   = 4;    // DHT22 DATA pin (with 10 kOhm pull-up if bare sensor)
-static const int PIN_LED_G   = 25;   // Green LED (NORMAL)
-static const int PIN_LED_Y   = 26;   // Yellow LED (MONITORING / REVIEW_REQUIRED / WARMING_UP)
-static const int PIN_LED_R   = 27;   // Red LED (ALERT / FAULT / CONNECTION LOST)
-static const int PIN_BUZZER  = 14;   // Active buzzer (sounds ONLY in ALERT when not muted)
+static const int PIN_LED_R   = 25;   // Single common-cathode RGB LED — Red (via 220 Ohm)
+static const int PIN_LED_G   = 26;   // Single common-cathode RGB LED — Green (via 220 Ohm)
+static const int PIN_LED_B   = 27;   // Single common-cathode RGB LED — Blue (via 220 Ohm)
+static const int PIN_BUZZER  = 14;   // Active buzzer (pulsing beep ONLY in ALERT when not muted)
 
 static const uint32_t SAMPLE_G_INTERVAL_MS   = 1000;  // 1 Hz (FR-SN-02)
 static const uint32_t SAMPLE_DHT_INTERVAL_MS = 2000;  // 0.5 Hz (FR-SN-03)
@@ -46,7 +52,6 @@ uint32_t seq_num = 0;
 uint32_t last_g_ms = 0;
 uint32_t last_dht_ms = 0;
 uint32_t last_status_rx_ms = 0;
-bool has_received_status = false;
 
 bool dht_ok = false;
 float last_t_c = NAN;
@@ -115,7 +120,6 @@ void handleSerialInput(uint32_t now_ms) {
           current_status = serial_rx_buf.substring(first_colon + 1, second_colon);
           String muted_str = serial_rx_buf.substring(second_colon + 1);
           buzzer_muted = (muted_str == "1" || muted_str == "true");
-          has_received_status = true;
           last_status_rx_ms = now_ms;
         }
       }
@@ -126,36 +130,43 @@ void handleSerialInput(uint32_t now_ms) {
   }
 }
 
+void setRgb(bool r, bool g, bool b) {
+  digitalWrite(PIN_LED_R, r ? HIGH : LOW);
+  digitalWrite(PIN_LED_G, g ? HIGH : LOW);
+  digitalWrite(PIN_LED_B, b ? HIGH : LOW);
+}
+
 void updateIndicators(uint32_t now_ms) {
-  // FR-SN-08: if backend status has timed out, show connection-lost (never NORMAL)
+  // FR-SN-08: if backend status has timed out (>10 s, including from boot), show connection-lost (never NORMAL)
   String effective_status = current_status;
-  if (has_received_status && (now_ms - last_status_rx_ms > WATCHDOG_TIMEOUT_MS)) {
+  if (now_ms - last_status_rx_ms > WATCHDOG_TIMEOUT_MS) {
     effective_status = "UNAVAILABLE";
   }
 
-  bool blink_slow = ((now_ms / 500) % 2) == 0;
-  bool blink_fast = ((now_ms / 200) % 2) == 0;
+  bool blink_0_5hz = ((now_ms / 1000) % 2) == 0;
+  bool blink_1hz = ((now_ms / 500) % 2) == 0;
+  bool blink_4hz = ((now_ms / 125) % 2) == 0;
+  uint32_t phase_ms = now_ms % 1000;
+  bool double_blink = (phase_ms < 125) || (phase_ms >= 250 && phase_ms < 375);
 
-  digitalWrite(PIN_LED_G, LOW);
-  digitalWrite(PIN_LED_Y, LOW);
-  digitalWrite(PIN_LED_R, LOW);
+  // FR-LI-02 & FR-LI-03: pulsing beep ONLY in ALERT when not muted
+  bool buzz_on = (effective_status == "ALERT" && !buzzer_muted && ((now_ms / 250) % 2 == 0));
+  digitalWrite(PIN_BUZZER, buzz_on ? HIGH : LOW);
 
-  // FR-LI-02 & FR-LI-03: buzzer sounds ONLY in ALERT when not muted
-  bool sound_buzzer = (effective_status == "ALERT" && !buzzer_muted);
-  digitalWrite(PIN_BUZZER, sound_buzzer ? HIGH : LOW);
-
-  // FR-LI-01: 5 distinct indicator groups
+  // FR-LI-01 & OI-12: 5 distinct RGB indicator groups (matches docs/system_architecture.md Section 2.5)
   if (effective_status == "NORMAL") {
-    digitalWrite(PIN_LED_G, HIGH);
-  } else if (effective_status == "MONITORING" || effective_status == "REVIEW_REQUIRED") {
-    digitalWrite(PIN_LED_Y, HIGH);
-  } else if (effective_status == "WARMING_UP") {
-    digitalWrite(PIN_LED_Y, blink_slow ? HIGH : LOW);
+    setRgb(false, true, false);                     // Solid Green
+  } else if (effective_status == "MONITORING") {
+    setRgb(true, true, false);                      // Solid Amber (R+G)
+  } else if (effective_status == "REVIEW_REQUIRED") {
+    setRgb(blink_1hz, blink_1hz, false);            // Slow-blink Amber (1 Hz)
   } else if (effective_status == "ALERT") {
-    digitalWrite(PIN_LED_R, HIGH);
+    setRgb(blink_4hz, false, false);                // Fast-blink Red (4 Hz), unchanged when muted
+  } else if (effective_status == "WARMING_UP") {
+    setRgb(false, false, blink_0_5hz);              // Slow-blink Blue (0.5 Hz)
   } else {
-    // FAULT or UNAVAILABLE (connection lost)
-    digitalWrite(PIN_LED_R, blink_fast ? HIGH : LOW);
+    // FAULT, UNAVAILABLE, or 10 s watchdog timeout
+    setRgb(double_blink, false, double_blink);      // Double-blink Magenta (R+B)
   }
 }
 
@@ -164,22 +175,22 @@ void setup() {
   Serial.begin(115200);
   analogReadResolution(12); // 0..4095
 
-  pinMode(PIN_LED_G, OUTPUT);
-  pinMode(PIN_LED_Y, OUTPUT);
   pinMode(PIN_LED_R, OUTPUT);
+  pinMode(PIN_LED_G, OUTPUT);
+  pinMode(PIN_LED_B, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
 
-  digitalWrite(PIN_LED_G, LOW);
-  digitalWrite(PIN_LED_Y, LOW);
-  digitalWrite(PIN_LED_R, LOW);
+  setRgb(false, false, false);
   digitalWrite(PIN_BUZZER, LOW);
 
   dht.begin();
 
   // Perform initial DHT read right after startup
   readDht22();
-  last_dht_ms = millis();
-  last_g_ms = millis();
+  uint32_t boot_ms = millis();
+  last_dht_ms = boot_ms;
+  last_g_ms = boot_ms;
+  last_status_rx_ms = boot_ms;
 }
 
 void loop() {

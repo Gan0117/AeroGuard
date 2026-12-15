@@ -6,7 +6,7 @@
 | **Course** | SCSE3103 Cognitive Computing (Semester I 2026/2027) |
 | **Team (Group DNF)** | Tan Choon Da · Lee Ming Da · Gan Rui En |
 | **Collaboration Model** | **Hardware & Physical Data Collection = Joint (All 3)** · **Software = 3 Independent Modules** |
-| **Basis** | `requirement.md` (v0.1) & `SCSE3103_Cognitive_Computing_Project_Instruction_ver1.0.md` |
+| **Basis** | `requirement.md` (v0.2) & `SCSE3103_Cognitive_Computing_Project_Instruction_ver1.0.md` |
 | **Plan Date** | 14 December 2026 |
 | **Key Deadlines** | Design & PoC: **21 Dec 2026** · Evaluation: **11 Jan 2027** · Final Release, Report & Demo: **21 Jan 2027** |
 
@@ -28,7 +28,7 @@ aeroguard/
 │   ├── system.yaml                # Warm-up, stale/fault limits, window/hop, mute duration, episode end
 │   ├── fuzzy.yaml                 # Membership functions, APS band cut-offs, R1–R6 definitions
 │   ├── fusion.yaml                # 3x3 hybrid fusion table & safety override threshold
-│   └── .env.example               # Template for DEVICE_KEY, DASHBOARD_USERS (never commit real .env)
+│   └── .env.example               # Template for AEROGUARD_DEVICE_KEY, AEROGUARD_DASHBOARD_USER, AEROGUARD_DASHBOARD_PASSWORD (never commit real .env)
 ├── src/aeroguard/
 │   ├── schemas.py                 # [Shared Contract] Pydantic models (Telemetry, FeatureWindow, Decision, EventLog, AuditLog)
 │   ├── backend/                   # [Module 1] Backend, Health, Storage, Security & Replay (CMP-2)
@@ -38,7 +38,8 @@ aeroguard/
 │   │   ├── health.py              # DeviceHealthMonitor (WARMING_UP / UNAVAILABLE / FAULT)
 │   │   ├── storage.py             # SQLite (WAL) for telemetry, event_log, append-only audit_log
 │   │   ├── pipeline_runner.py     # Fail-safe orchestrator calling Module 2 + Module 3
-│   │   └── replay.py              # Real-time (1x) & max-speed CSV replay through exact live pipeline
+│   │   ├── replay.py              # Real-time (1x) & max-speed CSV replay through exact live pipeline
+│   │   └── serial_bridge.py       # USB Serial (115200 baud) <-> FastAPI bridge + --mock live simulator
 │   ├── ml/                        # [Module 2] Features, ML Classifier, Baselines & Evaluation (CMP-3a / CMP-5)
 │   │   ├── features.py            # Shared sliding window, clean-air ref, ΔG/Δt, ΔT/Δt, ΔH/Δt
 │   │   ├── classifier.py          # Inference wrapper (predicted class + model_scores)
@@ -51,7 +52,7 @@ aeroguard/
 │   │   ├── decision.py            # Precedence (Health -> Override -> Fusion), episode state machine
 │   │   └── explain.py             # Faithful plain-language explanation generator
 │   └── dashboard/                 # [Module 3] Streamlit Dashboard (CMP-4)
-│       └── app.py
+│       └── app.py                 # Live status, charts, oversight, history & 1x Replay panel
 ├── models/                        # [Module 2] Versioned model artefacts + model_card.json
 ├── data/
 │   ├── raw/                       # [Shared] Immutable raw session CSVs
@@ -70,11 +71,18 @@ aeroguard/
 
 | Boundary | Producer → Consumer | Contract |
 | --- | --- | --- |
-| **Telemetry Ingest** | Shared Node → Module 1 | `POST /api/v1/telemetry` (or USB serial JSON line) with `X-Device-Key` + Section 5.1 fields (`device_id`, `fw_version`, `seq`, `uptime_ms`, `g_raw`, `t_c`, `h_rh`, `dht_ok`). |
+| **Telemetry Ingest** | Shared Node → Module 1 | USB Serial JSON line (115200 baud) forwarded via local bridge to `POST /api/v1/telemetry` with `X-Device-Key` + `TelemetryMessage` fields (`device_id`, `fw_version`, `seq`, `uptime_ms`, `g_raw`, `t_c`, `h_rh`, `dht_ok`). |
 | **Feature Vector** | Module 2 (`features.py`) → Module 2 (ML) & Module 3 (Fuzzy/Explain) | `FeatureWindow`: `is_complete`, `sample_count`, `g_mean`, `g_std`, `g_max`, `gas_dev_pct`, `gas_rate_pct_s`, `t_mean`, `t_dev`, `temp_rate_c_min`, `h_mean`, `h_dev`, `hum_rate_rh_s`, `clean_air_ref`. |
 | **Classifier Output** | Module 2 (`classifier.py`) → Module 3 (`decision.py`) | `PredictionResult`: `predicted_class` (`normal`/`interference`/`gas`/`smoke`), `model_scores: dict[str, float]`, `model_version: str`. |
 | **Reasoning Output** | Module 3 (`decision.py` + `explain.py`) → Module 1 (`storage.py` & API) | `DecisionResult`: `status` (7-state enum), `episode_id`, `aps`, `aps_band`, `fired_rules`, `fusion_cell`, `override_applied`, `health_cause`, `explanation_text`, `rule_config_version`. |
-| **Backend ↔ Dashboard / Node API** | Module 1 ↔ Module 3 & Shared Node | `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/health`, `POST /api/v1/episodes/{id}/{confirm\|mute\|false-alarm}`. |
+| **Backend ↔ Dashboard / Node API** | Module 1 ↔ Module 3 & Shared Node | `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/health`, `POST /api/v1/episodes/{id}/{confirm\|mute\|false-alarm}`, `POST /api/v1/replay/{start\|stop}`. |
+
+### 1.3 Hardware-Free Development Workflow (Before Physical Sensors Arrive)
+
+Until the ESP32 + MQ-2 + DHT22 hardware is wired and real sessions are collected, all three software modules can be built, integrated, and tested end-to-end without hardware:
+- **Live Telemetry Simulation (`serial_bridge.py --mock`):** Emits 1 Hz `TelemetryMessage` payloads directly to `POST /api/v1/telemetry` across `clean_air`, `steam`, `ethanol`, `gas`, `smoke`, `dht_fail`, `g_pinned`, and `reboot` scenarios.
+- **CSV Replay (`replay.py` + `data/samples/`):** Streams sample recordings (such as `TEST_MOCK_01.csv`) through the exact live pipeline with `source="replay"`.
+- **Placeholder ML Model (`v0-synthetic`):** Train a clearly tagged `models/model_v0_synthetic.joblib` + `model_card` on synthetic CSVs kept outside `data/raw/` so the hybrid pipeline, dashboard, and tests run end-to-end immediately; replace with real models once `data/raw/` physical sessions are recorded.
 
 ---
 
@@ -85,9 +93,9 @@ aeroguard/
 Doing hardware and physical data collection together avoids single-person hardware bottlenecks and ensures all 3 members can debug and answer Q&A during the live demo.
 
 1. **Circuit Wiring & Safety Check (`FR-SN-01`, `OI-12`):**
-   - Wire ESP32 + MQ-2 (via 10 kΩ / 15 kΩ voltage divider) + DHT22 + LED(s) + buzzer.
+   - Wire ESP32 + MQ-2 (via 10 kΩ / 15 kΩ voltage divider) + DHT22 + single RGB LED (common cathode, 3 × 220 Ω) + buzzer.
    - Measure divider output with a multimeter before connecting ESP32 ADC to verify voltage ≤ 3.3 V; save measurement photo/log.
-   - Agree on LED colour/blink mapping for the 5 indicator groups (`FR-LI-01`).
+   - Use the decided single RGB LED colour/blink mapping on `GPIO 25/26/27` for the 5 indicator groups (`FR-LI-01`, `OI-12`).
 2. **ESP32 Firmware Bring-Up (`FR-SN-02`–`11`, `OI-01`, `OI-02`):**
    - Implement non-blocking 1 Hz MQ-2 sampling + 0.5 Hz DHT22 sampling (`dht_ok=false` & `null` on read failure, never resend stale values).
    - Send JSON telemetry with `device_id`, `fw_version`, monotonic `seq`, `uptime_ms` from 0.
@@ -122,14 +130,17 @@ Doing hardware and physical data collection together avoids single-person hardwa
    - **Fail-safe wrapper (`NFR-R-01`, `NFR-R-02`):** Catch any internal reasoning exception → set status `FAULT` (never `NORMAL`), keep backend running.
 3. **Local Persistence & REST API (`storage.py`, `app.py`):**
    - SQLite (WAL mode) storing `telemetry`, `event_log` (Section 5.3), and **append-only `audit_log`** (Section 5.4, role-only, no personal data `DR-04`).
-   - Endpoints: `POST /api/v1/telemetry`, `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/health`, and `POST /api/v1/episodes/{id}/{confirm|mute|false-alarm}` (with auto-expiring 5-min episode-scoped mute timer).
-4. **Security Hardening (`auth.py`, `NFR-S-01`–`07`):**
+   - Endpoints: `POST /api/v1/telemetry`, `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/health`, `POST /api/v1/episodes/{id}/{confirm|mute|false-alarm}` (with auto-expiring 5-min episode-scoped mute timer), and `POST /api/v1/replay/{start|stop}` (allowing the Streamlit Replay control panel to trigger 1x sample demos).
+4. **USB Serial Bridge & Mock Simulator (`serial_bridge.py`):**
+   - Reads 1 Hz newline-delimited JSON at 115200 baud from the ESP32 COM port, forwards each packet to `POST /api/v1/telemetry` with `X-Device-Key`, and writes `STATUS:<STATE>:<MUTED>\n` back over Serial for LED/buzzer control.
+   - Supports `--mock` mode simulating `clean_air`, `steam`, `ethanol`, `gas`, `smoke`, `dht_fail`, `g_pinned`, and `reboot` scenarios for hardware-free live testing.
+5. **Security Hardening (`auth.py`, `NFR-S-01`–`07`):**
    - `X-Device-Key` on telemetry (`FR-BE-07`), login auth on dashboard APIs (`NFR-S-01`), secrets via `.env` only, bind to `127.0.0.1`/LAN only, sanitize & length-limit free-text notes, block any runtime modification of detection configs via API.
-5. **Replay Engine (`replay.py`, `FR-RP-01`–`05`):**
+6. **Replay Engine (`replay.py`, `FR-RP-01`–`05`):**
    - Validate CSV columns/values (reject bad files with clear error, `FT-15`).
    - Feed rows through the **exact same** validation → health → features → reasoning pipeline at `1x` (demo) or `max` (evaluation) speed, tagging all events as `source="replay"`.
    - Curate `data/samples/` for hardware-free demo.
-6. **Tests Owned:** Unit tests for ingestion/health/storage/replay + Fault tests `FT-01`–`FT-10`, `FT-15`, `FT-16` + 2-hour continuous soak test (`NFR-P-03`).
+7. **Tests Owned:** Unit tests for ingestion/health/storage/replay + Fault tests `FT-01`–`FT-10`, `FT-15`, `FT-16` + 2-hour continuous soak test (`NFR-P-03`).
 
 ---
 
@@ -184,7 +195,7 @@ Doing hardware and physical data collection together avoids single-person hardwa
    - Login gate (`FR-UI-10`, `FT-17`); immediate **"Backend Unavailable"** screen on API failure (`FR-UI-11`, `FT-10`).
    - Permanent non-alarm prototype disclaimer (`FR-UI-08`, `RAI-01`), **REPLAY MODE** badge (`FR-UI-09`), colour + icon + text status banner (`NFR-U-01`), ≥1 Hz auto-refresh (`FR-UI-12`).
    - 5-min live G/T/H charts, predicted class + model scores + APS/band + explanation panel, device-health panel.
-   - Active-episode actions: **Confirm**, **Mute Buzzer (5 min countdown; buzzer silent only, status/LED/logging unchanged; new episode after expiry sounds buzzer again)**, **Mark False Alarm** (length-limited escaped note), plus Event History view.
+   - Active-episode actions: **Confirm**, **Mute Buzzer (5 min countdown; buzzer silent only, status/LED/logging unchanged; new episode after expiry sounds buzzer again)**, **Mark False Alarm** (length-limited escaped note), Event History view, plus a simple **Replay control panel** (`POST /api/v1/replay/{start|stop}`) to launch/stop 1x sample CSV demos (e.g. `DS-06` smoke replay), while data recording/labelling remains in the `record.py` CLI.
 5. **Usability & Responsible AI Docs (`NFR-U-03`–`04`, `RAI-01`–`10`):**
    - Write `docs/user_guide.md` (statuses, LED/buzzer patterns, actions, limitations).
    - Run 10-second usability check with ≥ 3 non-team users (`NFR-U-03`).
@@ -206,6 +217,6 @@ Doing hardware and physical data collection together avoids single-person hardwa
 
 ## 5. Open Decisions (`OI-01`–`OI-14`) Quick Checklist
 
-- **Decide together by 15 Dec:** `OI-01` transport (recommend USB Serial bridge for classroom reliability, or local Wi-Fi HTTP), `OI-02` MQ-2 warm-up time (from pilot curve), `OI-12` LED hardware & blink map, `OI-13` SQLite + CSV storage.
+- **Decided on 15 Dec:** `OI-01` USB Serial only (115200 baud + local Python HTTP bridge), `OI-12` single common-cathode RGB LED (`GPIO 25` Red, `GPIO 26` Green, `GPIO 27` Blue) with 5 colour/blink patterns, `OI-13` SQLite (WAL) + CSV storage. **Pending pilot curve:** `OI-02` MQ-2 warm-up time.
 - **Decide by 17–18 Dec:** `OI-03` 10 s/1 s window, `OI-04` 5 s G / 10 s T&H limits, `OI-05` DHT22 temp signal check, `OI-06`/`OI-07` 4-class separability & safe smoke collection, `OI-10` lock 2 held-out sessions, `OI-09` 60% FS override, `OI-11` 5 min mute & 3 non-`ALERT` episode end.
 - **Decide by 20–21 Dec:** `OI-08` re-fitted fuzzy MFs/cut-offs, `OI-14` final classifier selection (RF vs LR vs SVM).

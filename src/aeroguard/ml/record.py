@@ -463,7 +463,7 @@ def run_cli(args: argparse.Namespace) -> int:
     print(
         f"| {session_id} | {datetime.now().strftime('%Y-%m-%d')} | {location} | {ventilation} | "
         f"{tc.get('normal', 0)} | {tc.get('interference:steam', 0)} | {tc.get('interference:ethanol', 0)} | "
-        f"{tc.get('gas', 0)} | {tc.get('smoke', 0)} | {notes or '-'} |"
+        f"{tc.get('gas', 0)} | {tc.get('smoke', 0)} | pending | {notes or '-'} |"
     )
     return 0
 

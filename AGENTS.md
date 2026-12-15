@@ -29,7 +29,7 @@ aeroguard/
 ├── config/                        # [Shared] Versioned YAML configs (system.yaml, fuzzy.yaml, fusion.yaml) + .env.example
 ├── src/aeroguard/
 │   ├── schemas.py                 # [Shared Contract] Frozen Pydantic v2 models
-│   ├── backend/                   # [Module 1: CMP-2] FastAPI, auth, config_loader, health, storage (SQLite WAL), pipeline_runner, replay
+│   ├── backend/                   # [Module 1: CMP-2] FastAPI, auth, config_loader, health, storage (SQLite WAL), pipeline_runner, replay, serial_bridge
 │   ├── ml/                        # [Module 2: CMP-3a/5] features, classifier, train, baselines, record, evaluate
 │   ├── reasoning/                 # [Module 3: CMP-3b] fuzzy, decision, explain
 │   └── dashboard/                 # [Module 3: CMP-4] Streamlit UI
@@ -44,7 +44,7 @@ aeroguard/
     └── regression/                # Fuzzy S1–S5 & 100% explanation faithfulness (C6) tests
 ```
 
-- **Frozen Contract Rule (`NFR-M-07`):** Do not rename or remove fields in `src/aeroguard/schemas.py` (`TelemetryIn`, `HealthState`, `FeatureWindow`, `PredictionResult`, `FuzzyResult`, `DecisionResult`) or REST API routes without updating all producing/consuming modules and tests in the same PR.
+- **Frozen Contract Rule (`NFR-M-07`):** Do not rename or remove fields in `src/aeroguard/schemas.py` (`TelemetryMessage`, `HealthState`, `FeatureWindow`, `PredictionResult`, `FuzzyResult`, `DecisionResult`) or REST API routes without updating all producing/consuming modules and tests in the same PR.
 
 ---
 

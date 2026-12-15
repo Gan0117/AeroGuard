@@ -7,7 +7,7 @@
 | **Team (Group DNF)** | Tan Choon Da · Lee Ming Da · Gan Rui En |
 | **Version** | 1.0 (Phase 2 Design Architecture) |
 | **Date** | 14 December 2026 |
-| **Basis** | `docs/requirement.md` (v0.1), `docs/implementation_plan.md`, `Simulation/fuzzy_rule_simulation.py` |
+| **Basis** | `docs/requirement.md` (v0.2), `docs/implementation_plan.md`, `Simulation/fuzzy_rule_simulation.py` |
 
 > **Scope Disclaimer (RAI-01):** AeroGuard is a supplementary screening prototype for controlled bench experiments and classroom demonstration. It is **not** a certified life-safety gas/smoke alarm, does not measure calibrated gas concentrations (ppm), and performs no autonomous emergency actuation.
 
@@ -26,7 +26,7 @@ flowchart TB
         VDIV["Voltage Divider<br/>(10kΩ / 15kΩ → ≤3.0V)"]
         DHT["DHT22 Sensor<br/>(T °C, H %RH @ 0.5 Hz)"]
         ESP["ESP32 MCU<br/>ADC1 12-bit @ 1 Hz<br/>Watchdog 10s"]
-        LED["RGB / Status LEDs<br/>(5 Indicator Groups)"]
+        LED["Single RGB LED (Common Cathode)<br/>(5 Indicator Groups)"]
         BUZ["Active Buzzer<br/>(ALERT & Unmuted Only)"]
 
         MQ2 --> VDIV --> ESP
@@ -61,6 +61,7 @@ flowchart TB
         LOGIN["Login Gate"]
         LIVE["Live Status Banner + 5-min G/T/H Charts<br/>Explanation & Device Health Panel<br/>Permanent Disclaimer & Replay Badge"]
         HITL["Human Oversight Controls<br/>(Confirm · Mute 5m · Mark False Alarm)"]
+        RPL_UI["Replay Control Panel<br/>(Launch 1x Sample Replay e.g. DS-06)"]
         HIST["Event & Audit History View"]
     end
 
@@ -71,7 +72,7 @@ flowchart TB
         EVAL["train.py & evaluate.py<br/>(GroupKFold, 3-Way + Ablation,<br/>FT-01..FT-17 & C6 Verifier)"]
     end
 
-    ESP -- "JSON Telemetry (1 Hz)<br/>USB Serial Bridge or Wi-Fi HTTP" --> AUTH
+    ESP -- "JSON Telemetry (1 Hz)<br/>serial_bridge.py (USB Serial 115200 / --mock)" --> AUTH
     AUTH --> ING
     ING --> SQLITE
     ING --> HLTH
@@ -93,6 +94,7 @@ flowchart TB
     LOGIN --> LIVE
     LIVE <--> |"≥1 Hz Poll (HTTP)"| API
     HITL -- "POST /episodes/{id}/{action}" --> API
+    RPL_UI -- "POST /replay/{start|stop}" --> API
     HIST <-- "GET /events" --> API
 
     ING -. "Active Session" .-> REC
@@ -108,18 +110,16 @@ flowchart TB
 | ID | Component | Tech Stack | Core Responsibilities |
 | --- | --- | --- | --- |
 | **CMP-1** | Sensor Node Firmware | ESP32 C++ (VS Code + PlatformIO) | Sample MQ-2 (1 Hz) & DHT22 (0.5 Hz); emit JSON telemetry with monotonic `seq` and `uptime_ms`; drive LED & buzzer from backend status; enforce 10 s connection-loss watchdog. |
-| **CMP-2** | Backend Service | Python, FastAPI, Pydantic, SQLite (WAL) | Authenticate node & dashboard; validate payloads; detect duplicates/reboots; run Device-Health state machine; wrap reasoning in fail-safe handler; persist telemetry/events/audit; expose REST API. |
+| **CMP-2** | Backend Service | Python, FastAPI, Pydantic, SQLite (WAL) | Authenticate node & dashboard; run `serial_bridge.py` (USB Serial bridge + `--mock` simulator); validate payloads; detect duplicates/reboots; run Device-Health state machine; wrap reasoning in fail-safe handler; persist telemetry/events/audit; expose REST API. |
 | **CMP-3** | Reasoning Pipeline | `scikit-learn`, `scikit-fuzzy`, NumPy | Compute sliding-window temporal features (`features.py`); classify 4 classes (`classifier.py`); run Mamdani fuzzy inference (`fuzzy.py`); apply precedence, override & 3×3 fusion (`decision.py`); generate faithful plain-language explanations (`explain.py`). |
-| **CMP-4** | Operator Dashboard | Streamlit | Authenticated UI; ≥1 Hz refresh; non-alarm disclaimer; color+icon+text status banner; 5-min G/T/H trends; model scores, APS & explanation; device health; Confirm/Mute/False-Alarm controls; "Backend Unavailable" fallback. |
+| **CMP-4** | Operator Dashboard | Streamlit | Authenticated UI; ≥1 Hz refresh; non-alarm disclaimer; color+icon+text status banner; 5-min G/T/H trends; model scores, APS & explanation; device health; Confirm/Mute/False-Alarm controls; 1x sample Replay control panel (`record.py` stays CLI); "Backend Unavailable" fallback. |
 | **CMP-5** | Data & Evaluation Tools | Python CLI, `pytest` | Session/trial recording with recovery gate (`record.py`); 1x/max-speed CSV replay (`replay.py`); reproducible `GroupKFold` training (`train.py`); 3-way + fuzzy-ablation evaluation (`evaluate.py`); automated `FT-01`–`FT-17`, `S1`–`S5`, and `C6` tests. |
 
 ### 1.3 Deployment & Transport Topology
 
 - **Host Machine:** Single laptop CPU running `uvicorn` (FastAPI backend on `127.0.0.1:8000` or LAN IP) and `streamlit` (Dashboard on `127.0.0.1:8501`).
-- **Node-to-Backend Transport (`OI-01`):**
-  - *Primary (recommended for classroom reliability):* USB Serial (115200 baud, newline-delimited JSON) bridged to `POST /api/v1/telemetry` by a lightweight local serial bridge script, with ESP32 simultaneously powered over USB.
-  - *Alternative:* Local Wi-Fi HTTP (`POST /api/v1/telemetry` + `GET /api/v1/status` with `X-Device-Key` header).
-  - Both transports use the **exact same JSON telemetry schema** (Section 3.3).
+- **Node-to-Backend Transport (`OI-01`, Decided):**
+  - **USB Serial only:** The ESP32 is powered over USB and emits 1 Hz newline-delimited JSON at 115200 baud over USB Serial, receiving `STATUS:<STATE>:<MUTED>\n` replies back over USB Serial. `src/aeroguard/backend/serial_bridge.py` forwards each telemetry message to `POST /api/v1/telemetry` (with `X-Device-Key`) and relays the returned status/mute flag back to the ESP32. It also includes a `--mock` mode (`clean_air`, `steam`, `ethanol`, `gas`, `smoke`, `dht_fail`, `g_pinned`, `reboot`) for hardware-free live testing.
 
 ---
 
@@ -129,7 +129,7 @@ flowchart TB
 
 | Component | Specification | Qty | Purpose |
 | --- | --- | :---: | --- |
-| **ESP32 DevKit v1** | Dual-core MCU, 3.3 V logic, 12-bit ADC1 | 1 | Sensor acquisition, serial/Wi-Fi telemetry, LED & buzzer control |
+| **ESP32 DevKit v1** | Dual-core MCU, 3.3 V logic, 12-bit ADC1 | 1 | Sensor acquisition, USB serial telemetry, LED & buzzer control |
 | **MQ-2 Gas Sensor Module** | SnO₂ heater (5 V, ~150 mA), analog `AO` (0–5 V) | 1 | Broad-spectrum combustible gas / smoke / ethanol response (`G`) |
 | **DHT22 (AM2302)** | Digital single-wire T/H sensor (3.3–5 V, 0.5 Hz max) | 1 | Ambient temperature (`T`, °C) and relative humidity (`H`, %RH) |
 | **Voltage Divider Resistors** | $R_1 = 10\,\text{k}\Omega$ (1%), $R_2 = 15\,\text{k}\Omega$ (1%) | 1 each | Scales MQ-2 0–5 V `AO` safely down to 0–3.0 V for ESP32 ADC |
@@ -217,7 +217,7 @@ $$V_{\text{ADC}} = V_{\text{AO}} \times \frac{R_2}{R_1 + R_2} = 5.0\,\text{V} \t
 - **0.5 Hz Task (`2000 ms`):** Read DHT22; update buffer and `dht_ok` flag.
 - **Watchdog Task (`10000 ms`):** If no valid status reply is received from backend for 10 s (`FR-SN-08`), override local indicators to **Connection Lost** (never show `NORMAL`), and keep attempting auto-reconnect (`FR-SN-10`).
 
-| Indicator Group (`FR-LI-01`) | System Statuses | LED Colour & Pattern (Proposed `OI-12`) | Buzzer Behaviour (`FR-LI-02`, `FR-LI-03`) |
+| Indicator Group (`FR-LI-01`) | System Statuses | LED Colour & Pattern (Decided `OI-12`) | Buzzer Behaviour (`FR-LI-02`, `FR-LI-03`) |
 | --- | --- | --- | --- |
 | **1. Normal** | `NORMAL` | Solid Green | Off |
 | **2. Monitoring / Review** | `MONITORING`, `REVIEW_REQUIRED` | Solid Amber (R+G) for `MONITORING`; Slow-blink Amber (1 Hz) for `REVIEW_REQUIRED` | Off |
@@ -404,7 +404,7 @@ All module boundaries communicate through strictly validated Pydantic v2 models 
 
 | Contract | Producer → Consumer | Key Fields & Constraints |
 | --- | --- | --- |
-| **`TelemetryIn`** | Node / Replay → Module 1 (`app.py`) | `device_id: str`, `fw_version: str`, `seq: int >= 0`, `uptime_ms: int >= 0`, `g_raw: int [0..4095]`, `t_c: float [-40..80] \| None`, `h_rh: float [0..100] \| None`, `dht_ok: bool` (validator enforces `t_c is None and h_rh is None` when `dht_ok=False`, and non-null when `dht_ok=True`). |
+| **`TelemetryMessage`** | Node / Replay → Module 1 (`app.py`) | `device_id: str`, `fw_version: str`, `seq: int >= 0`, `uptime_ms: int >= 0`, `g_raw: int [0..4095]`, `t_c: float [-40..80] \| None`, `h_rh: float [0..100] \| None`, `dht_ok: bool` (validator enforces `t_c is None and h_rh is None` when `dht_ok=False`, and non-null when `dht_ok=True`). |
 | **`HealthState`** | Module 1 (`health.py`) → Module 1 & 3 | `status: Literal['OK', 'WARMING_UP', 'UNAVAILABLE', 'FAULT']`, `cause: str \| None`, `warmup_remaining_s: int`, `seconds_since_last_msg: float`. |
 | **`FeatureWindow`** | Module 2 (`features.py`) → Module 2 (ML) & Module 3 (Fuzzy/Explain) | `is_complete: bool`, `sample_count: int`, `clean_air_ref: float`, `g_mean: float`, `g_std: float`, `g_max: float`, `gas_dev_pct: float`, `gas_rate_pct_s: float`, `t_mean: float`, `t_dev: float`, `temp_rate_c_min: float`, `h_mean: float`, `h_dev: float`, `hum_rate_rh_s: float`. |
 | **`PredictionResult`** | Module 2 (`classifier.py`) → Module 3 (`decision.py`) | `predicted_class: Literal['normal', 'interference', 'gas', 'smoke']`, `model_scores: dict[str, float]`, `model_version: str`. |
@@ -528,22 +528,23 @@ stateDiagram-v2
 
 | Method & Endpoint | Auth | Caller | Purpose |
 | --- | --- | --- | --- |
-| `POST /api/v1/telemetry` | `X-Device-Key` | ESP32 / Serial Bridge / `replay.py` | Ingest & validate 1 Hz telemetry; returns `{status, muted, episode_id}` for node LED/buzzer. |
+| `POST /api/v1/telemetry` | `X-Device-Key` | USB Serial Bridge / `replay.py` | Ingest & validate 1 Hz telemetry; returns `{status, muted, episode_id}` for node LED/buzzer. |
 | `POST /api/v1/auth/login` | Username/Password | Streamlit Dashboard | Issue session token; writes `login` entry to `audit_log`. |
-| `GET /api/v1/status` | Session Token or `X-Device-Key` | Dashboard / ESP32 | Current status, active `episode_id`, `aps`, `aps_band`, `predicted_class`, `model_scores`, `fired_rules`, `explanation_text`, `source` (`live`/`replay`), `mute_remaining_s`, device health. |
+| `GET /api/v1/status` | Session Token or `X-Device-Key` | Dashboard / Serial Bridge | Current status, active `episode_id`, `aps`, `aps_band`, `predicted_class`, `model_scores`, `fired_rules`, `explanation_text`, `source` (`live`/`replay`), `mute_remaining_s`, device health. |
 | `GET /api/v1/readings?minutes=5` | Session Token | Dashboard | Time-series array of `G`, `T`, `H`, `clean_air_ref` for 5-min live charts (`FR-UI-02`). |
 | `GET /api/v1/events?limit=100` | Session Token | Dashboard | Paginated `event_log` joined with `episodes` and `audit_log` review actions (`FR-UI-07`). |
 | `GET /api/v1/health` | Session Token | Dashboard / Maintainer | Backend uptime, last message UTC, rejected/duplicate/out-of-order counters, active config hash & model version (`FR-BE-09`). |
 | `POST /api/v1/episodes/{id}/confirm` | Session Token | Dashboard | Records operator confirmation in `episodes` & `audit_log` (`FR-HR-01`). |
 | `POST /api/v1/episodes/{id}/mute` | Session Token | Dashboard | Starts 5-min episode-scoped buzzer mute (`FR-HR-02`–`04`); never alters status, LED, or logging. |
 | `POST /api/v1/episodes/{id}/false-alarm` | Session Token | Dashboard | Marks episode as suspected false alarm with length-limited, escaped note (`FR-HR-05`, `NFR-S-06`). |
+| `POST /api/v1/replay/{start\|stop}` | Session Token | Dashboard | Starts or stops 1x replay of a validated sample CSV from `data/samples/` (`source="replay"`; read-only wrt detection configs per `NFR-S-07`). |
 
 ### 5.2 Live Ingestion, Alert & Human-Mute Sequence Diagram
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant ESP as ESP32 Node (CMP-1)
+    participant ESP as ESP32 + Serial Bridge (CMP-1)
     participant BE as FastAPI Backend (CMP-2)
     participant COG as Cognitive Pipeline (CMP-3)
     participant DB as SQLite WAL
@@ -605,7 +606,8 @@ sequenceDiagram
 
 ### 6.3 Replay & Three-Way Evaluation Architecture (`CMP-5`)
 
-- **`replay.py`:** Validates CSV schema (`FT-15`), then streams rows into the **exact same** `Ingestion → Health → Features → Reasoning` pipeline at `1x` real-time (classroom demo, e.g. `DS-06` smoke replay) or `max` speed (offline evaluation), stamping `source="replay"` on all events and triggering the prominent **REPLAY MODE** dashboard banner (`FR-UI-09`).
+- **`replay.py` & Replay Control Panel:** Validates CSV schema (`FT-15`), then streams rows into the **exact same** `Ingestion → Health → Features → Reasoning` pipeline at `1x` real-time (launched via CLI or the Streamlit Replay control panel for classroom demos such as `DS-06` smoke replay, while `record.py` remains CLI) or `max` speed (offline evaluation), stamping `source="replay"` on all events and triggering the prominent **REPLAY MODE** dashboard banner (`FR-UI-09`).
+- **Hardware-Free Development Workflow:** Before physical sensor recordings are ready, `serial_bridge.py --mock`, `data/samples/` replays, and a clearly tagged `v0-synthetic` placeholder ML model allow end-to-end software development and testing without mixing synthetic files into `data/raw/`.
 - **`evaluate.py`:** Runs four configurations identically over the 2 locked held-out sessions:
   1. `fixed_threshold` (baseline tuned on training folds only),
   2. `ml_only` (ML classifier + shared episode rule),

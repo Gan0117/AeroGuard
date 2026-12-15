@@ -5,13 +5,13 @@
 | Project | AeroGuard: An Explainable Multi-Sensor System for Gas and Smoke Event Screening |
 | Course | SCSE3103 Cognitive Computing, Semester I 2026/2027 |
 | Group | DNF — Gan Rui En, Lee Ming Da, Tan Choon Da |
-| Version | 0.1 (draft for Phase 2 design) |
-| Date | 16 November 2026 |
+| Version | 0.2 (Phase 2 design) |
+| Date | 15 December 2026 |
 | Source documents | Project Proposal (Phase 1); SCSE3103 Project Instruction ver 1.0 |
 
 **How to read this document.** Each requirement has an ID, a priority and a verification method. Priority uses **M** (must have: needed to meet the course minimum or a proposal commitment), **S** (should have) and **C** (could have, only if time allows). Verification uses **T** (automated test), **D** (demonstration), **I** (inspection of code, logs or documents) and **A** (analysis of evaluation results).
 
-Values marked *(provisional)* are starting defaults taken from the proposal or chosen for this draft. They must be configurable and will be confirmed after the hardware pilot on 23 November 2026. Section 12 lists every open decision.
+Values marked *(provisional)* are starting defaults taken from the proposal or chosen for this draft. They must be configurable and will be confirmed during the Sprint 1 hardware pilot (14–21 December 2026). Section 12 lists every open decision.
 
 ---
 
@@ -477,7 +477,7 @@ These map to Section 8 of the Project Instruction.
 - A laptop is available to power the node and run the backend and dashboard.
 - The node and laptop can communicate over the chosen transport in the demonstration room.
 - The MQ-2 gives a repeatable response after warm-up, to be confirmed in the pilot.
-- At least 8 collection sessions can be completed by 7 December 2026.
+- At least 8 collection sessions can be completed within Sprint 1 (by 21 December 2026).
 - Butane, ethanol mist, steam and incense smoke are acceptable proxies for the purposes of this prototype.
 
 ---
@@ -562,10 +562,11 @@ Missing a provisional target does not fail the project. It must be reported hone
 
 | Area | Lead |
 | --- | --- |
-| Sections 4.1, 4.2, 4.3, 4.9, 6.2, 6.3 | Tan Choon Da |
-| Sections 4.4, 4.5, 4.12, 4.14 | Lee Ming Da |
-| Sections 4.6, 4.7, 4.8, 4.10, 4.11, 7 | Gan Rui En |
-| Sections 4.13, 6.5, 9 | All |
+| Hardware & Physical Data Collection (Sections 4.1, 4.9, 4.12 sessions) | All (Joint) |
+| Module 1: Backend, Health, Security, Reliability & Replay (Sections 4.2, 4.3, 4.13, 6.2, 6.3) | Tan Choon Da |
+| Module 2: Features, ML, Recording CLI & Evaluation (Sections 4.4, 4.5, 4.12 tooling, 4.14) | Lee Ming Da |
+| Module 3: Fuzzy, Decision, Explanations, Dashboard, Human Review & RAI (Sections 4.6, 4.7, 4.8, 4.10, 4.11, 7) | Gan Rui En |
+| Maintainability & Acceptance (Sections 6.5, 9) | All |
 
 ---
 
@@ -573,12 +574,10 @@ Missing a provisional target does not fail the project. It must be reported hone
 
 | Stage | Date | Minimum to have working |
 | --- | --- | --- |
-| Pilot | 23 November 2026 | FR-SN-01 to FR-SN-05, FR-BE-01 to FR-BE-06, FR-DC-01 to FR-DC-03 |
-| Baseline | 30 November 2026 | FR-FE-01 to FR-FE-06, FR-DR-07, FR-DR-08 |
-| Dataset complete | 7 December 2026 | FR-DC-05 to FR-DC-07 |
-| Proof of concept | 14–21 December 2026 | First versions of 4.5, 4.6, 4.7, 4.8, 4.10 and 4.13 running end to end |
-| Evaluation | 11 January 2027 | Sections 4.14 and 9.2 complete |
-| Release | 21 January 2027 | All M requirements; tagged release |
+| Sprint 1: Bring-Up & PoC | 14–21 December 2026 | FR-SN-01 to FR-SN-05, FR-BE-01 to FR-BE-06, FR-DC-01 to FR-DC-07, and initial end-to-end PoC (4.5–4.8, 4.10, 4.13); Design PDF due 21 Dec |
+| Sprint 2: Hardening & Human Loop | 22 December 2026 – 4 January 2027 | All M functional requirements integrated; auth, fail-safe recovery, human review, unit & regression tests green |
+| Sprint 3: Evaluation & Fault Suite | 5–11 January 2027 | Sections 4.14 and 9.2 complete; 17/17 fault tests passing; evaluation report due 11 Jan |
+| Sprint 4: Report, Release & Demo | 12–21 January 2027 | All M requirements verified, dry run complete, tagged release, final report & presentation due 21 Jan |
 
 ---
 
@@ -586,20 +585,20 @@ Missing a provisional target does not fail the project. It must be reported hone
 
 | ID | Decision needed | Default in this draft | Decide by |
 | --- | --- | --- | --- |
-| OI-01 | Node-to-backend transport: Wi-Fi HTTP or USB serial | Not fixed; the message schema is the same either way | 23 November |
-| OI-02 | MQ-2 warm-up period | Configurable; set from the manual and pilot | 23 November |
-| OI-03 | Window length and hop | 10 s and 1 s | 30 November |
-| OI-04 | Stale and fault time limits | 5 s for G, 10 s for T/H | 30 November |
-| OI-05 | Whether temperature features carry signal with the DHT22 | Kept; review in pilot | 30 November |
-| OI-06 | Whether ethanol and butane are separable with one sensor; add MQ-3 or merge classes | Single sensor, four classes | 30 November |
-| OI-07 | Whether smoke data can be collected safely | Four classes; fall back to three | 30 November |
-| OI-08 | Fuzzy membership parameters and APS band cut-offs | Values in `fuzzy_rule_simulation.py` | 14 December |
-| OI-09 | Fusion table and override threshold | Table in Section 4.7; 60 % of full scale | 14 December |
-| OI-10 | Number of held-out sessions | 2 | 7 December |
-| OI-11 | Mute duration and episode end rule | 5 minutes; 3 non-alert windows | 14 December |
-| OI-12 | LED hardware and status-to-indication mapping | Not fixed | 23 November |
-| OI-13 | Storage format for telemetry and logs (CSV, SQLite) | Not fixed | 30 November |
-| OI-14 | Final classifier | Random Forest primary | 21 December |
+| OI-01 | Node-to-backend transport | **Decided (15 Dec):** USB serial only (115200 baud JSON bridged locally to FastAPI HTTP) | Decided (15 Dec) |
+| OI-02 | MQ-2 warm-up period | Configurable; set from the manual and Sprint 1 pilot curve | Pilot (15–17 Dec) |
+| OI-03 | Window length and hop | 10 s and 1 s | 17–18 Dec |
+| OI-04 | Stale and fault time limits | 5 s for G, 10 s for T/H | 17–18 Dec |
+| OI-05 | Whether temperature features carry signal with the DHT22 | Kept; review in pilot | 17–18 Dec |
+| OI-06 | Whether ethanol and butane are separable with one sensor; add MQ-3 or merge classes | Single sensor, four classes | 17–18 Dec |
+| OI-07 | Whether smoke data can be collected safely | Four classes; fall back to three | 17–18 Dec |
+| OI-08 | Fuzzy membership parameters and APS band cut-offs | Values in `fuzzy_rule_simulation.py` | 20–21 Dec |
+| OI-09 | Fusion table and override threshold | Table in Section 4.7; 60 % of full scale | 17–18 Dec |
+| OI-10 | Number of held-out sessions | 2 | 17–18 Dec |
+| OI-11 | Mute duration and episode end rule | 5 minutes; 3 non-alert windows | 17–18 Dec |
+| OI-12 | LED hardware and status-to-indication mapping | **Decided (15 Dec):** Single common-cathode RGB LED (`GPIO 25` Red, `GPIO 26` Green, `GPIO 27` Blue; 5 colour/blink patterns) | Decided (15 Dec) |
+| OI-13 | Storage format for telemetry and logs (CSV, SQLite) | **Decided (15 Dec):** SQLite (WAL) for live telemetry, event & audit logs; CSV for raw recordings & replay | Decided (15 Dec) |
+| OI-14 | Final classifier | Random Forest primary | 20–21 Dec |
 
 ---
 
@@ -608,3 +607,4 @@ Missing a provisional target does not fail the project. It must be reported hone
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1 | 16 November 2026 | First draft derived from the Phase 1 proposal and the Project Instruction |
+| 0.2 | 15 December 2026 | Locked in OI-01 (USB serial only), OI-12 (single RGB LED), and OI-13 (SQLite + CSV); synced Sprint 1–4 timeline, ownership, and open-item dates with `implementation_plan.md` |
