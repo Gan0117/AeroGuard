@@ -57,7 +57,7 @@ flowchart TB
         MDL["Versioned ML Artefacts<br/>(model_vX.joblib + model_card.json)"]
     end
 
-    subgraph UI["CMP-4: Dashboard (Streamlit)"]
+    subgraph UI["CMP-4: Dashboard (Vue.js)"]
         LOGIN["Login Gate"]
         LIVE["Live Status Banner + 5-min G/T/H Charts<br/>Explanation & Device Health Panel<br/>Permanent Disclaimer & Replay Badge"]
         HITL["Human Oversight Controls<br/>(Confirm · Mute 5m · Mark False Alarm)"]
@@ -112,12 +112,12 @@ flowchart TB
 | **CMP-1** | Sensor Node Firmware | ESP32 C++ (VS Code + PlatformIO) | Sample MQ-2 (1 Hz) & DHT22 (0.5 Hz); emit JSON telemetry with monotonic `seq` and `uptime_ms`; drive LED & buzzer from backend status; enforce 10 s connection-loss watchdog. |
 | **CMP-2** | Backend Service | Python, FastAPI, Pydantic, SQLite (WAL) | Authenticate node & dashboard; run `serial_bridge.py` (USB Serial bridge + `--mock` simulator); validate payloads; detect duplicates/reboots; run Device-Health state machine; wrap reasoning in fail-safe handler; persist telemetry/events/audit; expose REST API. |
 | **CMP-3** | Reasoning Pipeline | `scikit-learn`, `scikit-fuzzy`, NumPy | Compute sliding-window temporal features (`features.py`); classify 4 classes (`classifier.py`); run Mamdani fuzzy inference (`fuzzy.py`); apply precedence, override & 3×3 fusion (`decision.py`); generate faithful plain-language explanations (`explain.py`). |
-| **CMP-4** | Operator Dashboard | Streamlit | Authenticated UI; ≥1 Hz refresh; non-alarm disclaimer; color+icon+text status banner; 5-min G/T/H trends; model scores, APS & explanation; device health; Confirm/Mute/False-Alarm controls; 1x sample Replay control panel (`record.py` stays CLI); "Backend Unavailable" fallback. |
+| **CMP-4** | Operator Dashboard | Vue.js (Vite) | Authenticated UI; ≥1 Hz refresh; non-alarm disclaimer; color+icon+text status banner; 5-min G/T/H trends; model scores, APS & explanation; device health; Confirm/Mute/False-Alarm controls; 1x sample Replay control panel (`record.py` stays CLI); "Backend Unavailable" fallback. |
 | **CMP-5** | Data & Evaluation Tools | Python CLI, `pytest` | Session/trial recording with recovery gate (`record.py`); 1x/max-speed CSV replay (`replay.py`); reproducible `GroupKFold` training (`train.py`); 3-way + fuzzy-ablation evaluation (`evaluate.py`); automated `FT-01`–`FT-17`, `S1`–`S5`, and `C6` tests. |
 
 ### 1.3 Deployment & Transport Topology
 
-- **Host Machine:** Single laptop CPU running `uvicorn` (FastAPI backend on `127.0.0.1:8000` or LAN IP) and `streamlit` (Dashboard on `127.0.0.1:8501`).
+- **Host Machine:** Single laptop CPU running `uvicorn` (FastAPI backend on `127.0.0.1:8000` or LAN IP) and Vue.js frontend (Vite dev server on `127.0.0.1:5173` or static build served locally).
 - **Node-to-Backend Transport (`OI-01`, Decided):**
   - **USB Serial only:** The ESP32 is powered over USB and emits 1 Hz newline-delimited JSON at 115200 baud over USB Serial, receiving `STATUS:<STATE>:<MUTED>\n` replies back over USB Serial. `src/aeroguard/backend/serial_bridge.py` forwards each telemetry message to `POST /api/v1/telemetry` (with `X-Device-Key`) and relays the returned status/mute flag back to the ESP32. It also includes a `--mock` mode (`clean_air`, `steam`, `ethanol`, `gas`, `smoke`, `dht_fail`, `g_pinned`, `reboot`) for hardware-free live testing.
 
@@ -309,7 +309,7 @@ erDiagram
 
 ### 3.2 SQLite Relational Schema (`storage.py`, WAL Mode)
 
-SQLite runs with `PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;` to support concurrent writes from the ingestion pipeline and 1 Hz reads from the Streamlit dashboard without locking.
+SQLite runs with `PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;` to support concurrent writes from the ingestion pipeline and 1 Hz reads from the Vue.js dashboard without locking.
 
 ```sql
 CREATE TABLE IF NOT EXISTS sessions (
@@ -529,7 +529,7 @@ stateDiagram-v2
 | Method & Endpoint | Auth | Caller | Purpose |
 | --- | --- | --- | --- |
 | `POST /api/v1/telemetry` | `X-Device-Key` | USB Serial Bridge / `replay.py` | Ingest & validate 1 Hz telemetry; returns `{status, muted, episode_id}` for node LED/buzzer. |
-| `POST /api/v1/auth/login` | Username/Password | Streamlit Dashboard | Issue session token; writes `login` entry to `audit_log`. |
+| `POST /api/v1/auth/login` | Username/Password | Vue.js Dashboard | Issue session token; writes `login` entry to `audit_log`. |
 | `GET /api/v1/status` | Session Token or `X-Device-Key` | Dashboard / Serial Bridge | Current status, active `episode_id`, `aps`, `aps_band`, `predicted_class`, `model_scores`, `fired_rules`, `explanation_text`, `source` (`live`/`replay`), `mute_remaining_s`, device health. |
 | `GET /api/v1/readings?minutes=5` | Session Token | Dashboard | Time-series array of `G`, `T`, `H`, `clean_air_ref` for 5-min live charts (`FR-UI-02`). |
 | `GET /api/v1/events?limit=100` | Session Token | Dashboard | Paginated `event_log` joined with `episodes` and `audit_log` review actions (`FR-UI-07`). |
@@ -548,7 +548,7 @@ sequenceDiagram
     participant BE as FastAPI Backend (CMP-2)
     participant COG as Cognitive Pipeline (CMP-3)
     participant DB as SQLite WAL
-    participant UI as Streamlit Dashboard (CMP-4)
+    participant UI as Vue.js Dashboard (CMP-4)
 
     ESP->>BE: POST /api/v1/telemetry (X-Device-Key, g_raw, t_c, h_rh, seq, uptime_ms)
     BE->>BE: Validate Pydantic + Check Seq/Reboot + Stamp UTC
@@ -601,12 +601,12 @@ sequenceDiagram
 | MQ-2 pinned at 0/4095 (5×) or DHT22 null >10 s (`FT-04`, `FT-05`) | `DeviceHealthMonitor` overrides reasoning | `FAULT` with explicit cause logged |
 | Malformed / out-of-range / unauthenticated payload (`FT-06`, `FT-07`) | FastAPI auth + Pydantic HTTP 422 rejection | Rejected & counted; pipeline untouched |
 | Internal exception in ML/Fuzzy/Decision (`FT-16`, `NFR-R-01`) | `pipeline_runner.py` `try/except` fail-safe wrapper | `FAULT`; backend stays alive |
-| Backend crashes while dashboard open (`FT-10`) | Streamlit API timeout catches connection error | "Backend Unavailable" screen (hides stale status) |
+| Backend crashes while dashboard open (`FT-10`) | Vue.js API client timeout catches connection error | "Backend Unavailable" screen (hides stale status) |
 | High gas (>60% FS) misclassified as `normal` (`FT-14`) | Hard-coded precedence Safety Override | `ALERT` with explicit override explanation |
 
 ### 6.3 Replay & Three-Way Evaluation Architecture (`CMP-5`)
 
-- **`replay.py` & Replay Control Panel:** Validates CSV schema (`FT-15`), then streams rows into the **exact same** `Ingestion → Health → Features → Reasoning` pipeline at `1x` real-time (launched via CLI or the Streamlit Replay control panel for classroom demos such as `DS-06` smoke replay, while `record.py` remains CLI) or `max` speed (offline evaluation), stamping `source="replay"` on all events and triggering the prominent **REPLAY MODE** dashboard banner (`FR-UI-09`).
+- **`replay.py` & Replay Control Panel:** Validates CSV schema (`FT-15`), then streams rows into the **exact same** `Ingestion → Health → Features → Reasoning` pipeline at `1x` real-time (launched via CLI or the Vue.js Replay control panel for classroom demos such as `DS-06` smoke replay, while `record.py` remains CLI) or `max` speed (offline evaluation), stamping `source="replay"` on all events and triggering the prominent **REPLAY MODE** dashboard banner (`FR-UI-09`).
 - **Hardware-Free Development Workflow:** Before physical sensor recordings are ready, `serial_bridge.py --mock`, `data/samples/` replays, and a clearly tagged `v0-synthetic` placeholder ML model allow end-to-end software development and testing without mixing synthetic files into `data/raw/`.
 - **`evaluate.py`:** Runs four configurations identically over the 2 locked held-out sessions:
   1. `fixed_threshold` (baseline tuned on training folds only),

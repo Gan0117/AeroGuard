@@ -47,12 +47,11 @@ aeroguard/
 │   │   ├── baselines.py           # Fixed-threshold & ML-only baselines
 │   │   ├── record.py              # Session/trial recording & labelling CLI
 │   │   └── evaluate.py            # 3-way comparison + fuzzy ablation + full metrics/error report
-│   ├── reasoning/                 # [Module 3] Fuzzy Engine, Decision Rules & Explanations (CMP-3b)
-│   │   ├── fuzzy.py               # Mamdani inference, centroid APS, per-rule firing strengths
-│   │   ├── decision.py            # Precedence (Health -> Override -> Fusion), episode state machine
-│   │   └── explain.py             # Faithful plain-language explanation generator
-│   └── dashboard/                 # [Module 3] Streamlit Dashboard (CMP-4)
-│       └── app.py                 # Live status, charts, oversight, history & 1x Replay panel
+│   └── reasoning/                 # [Module 3] Fuzzy Engine, Decision Rules & Explanations (CMP-3b)
+│       ├── fuzzy.py               # Mamdani inference, centroid APS, per-rule firing strengths
+│       ├── decision.py            # Precedence (Health -> Override -> Fusion), episode state machine
+│       └── explain.py             # Faithful plain-language explanation generator
+├── frontend/                      # [Module 3] Vue.js (Vite) Dashboard (CMP-4): live status, charts, oversight, history & 1x Replay panel
 ├── models/                        # [Module 2] Versioned model artefacts + model_card.json
 ├── data/
 │   ├── raw/                       # [Shared] Immutable raw session CSVs
@@ -130,7 +129,7 @@ Doing hardware and physical data collection together avoids single-person hardwa
    - **Fail-safe wrapper (`NFR-R-01`, `NFR-R-02`):** Catch any internal reasoning exception → set status `FAULT` (never `NORMAL`), keep backend running.
 3. **Local Persistence & REST API (`storage.py`, `app.py`):**
    - SQLite (WAL mode) storing `telemetry`, `event_log` (Section 5.3), and **append-only `audit_log`** (Section 5.4, role-only, no personal data `DR-04`).
-   - Endpoints: `POST /api/v1/telemetry`, `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/health`, `POST /api/v1/episodes/{id}/{confirm|mute|false-alarm}` (with auto-expiring 5-min episode-scoped mute timer), and `POST /api/v1/replay/{start|stop}` (allowing the Streamlit Replay control panel to trigger 1x sample demos).
+   - Endpoints: `POST /api/v1/telemetry`, `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/health`, `POST /api/v1/episodes/{id}/{confirm|mute|false-alarm}` (with auto-expiring 5-min episode-scoped mute timer), and `POST /api/v1/replay/{start|stop}` (allowing the Vue.js Replay control panel to trigger 1x sample demos).
 4. **USB Serial Bridge & Mock Simulator (`serial_bridge.py`):**
    - Reads 1 Hz newline-delimited JSON at 115200 baud from the ESP32 COM port, forwards each packet to `POST /api/v1/telemetry` with `X-Device-Key`, and writes `STATUS:<STATE>:<MUTED>\n` back over Serial for LED/buzzer control.
    - Supports `--mock` mode simulating `clean_air`, `steam`, `ethanol`, `gas`, `smoke`, `dht_fail`, `g_pinned`, and `reboot` scenarios for hardware-free live testing.
@@ -191,7 +190,7 @@ Doing hardware and physical data collection together avoids single-person hardwa
    - Deterministic plain-language templates for every non-`NORMAL` status, backed strictly by logged features, fired rule IDs/descriptions, predicted class, fusion cell, override flag, and health cause.
    - Cautious wording ("possible", "predicted"); no internal variable names, no ppm, no danger probability.
    - Automated faithfulness verifier (`tests/regression/test_explanation_faithfulness.py`) checking 100% of logged evaluation decisions (`C6`).
-4. **Streamlit Dashboard & Human Oversight (`dashboard/app.py`, `FR-UI-01`–`12`, `FR-HR-01`–`08`):**
+4. **Vue.js Dashboard & Human Oversight (`frontend/`, `FR-UI-01`–`12`, `FR-HR-01`–`08`):**
    - Login gate (`FR-UI-10`, `FT-17`); immediate **"Backend Unavailable"** screen on API failure (`FR-UI-11`, `FT-10`).
    - Permanent non-alarm prototype disclaimer (`FR-UI-08`, `RAI-01`), **REPLAY MODE** badge (`FR-UI-09`), colour + icon + text status banner (`NFR-U-01`), ≥1 Hz auto-refresh (`FR-UI-12`).
    - 5-min live G/T/H charts, predicted class + model scores + APS/band + explanation panel, device-health panel.
@@ -208,7 +207,7 @@ Doing hardware and physical data collection together avoids single-person hardwa
 
 | Phase & Dates | Joint Hardware Track (All 3) | Module 1 (Backend/Health/Replay) | Module 2 (Features/ML/Eval) | Module 3 (Fuzzy/Decision/UI/RAI) | Gate |
 | --- | --- | --- | --- | --- | --- |
-| **Sprint 1: Bring-Up & PoC**<br>14 – 21 Dec<br>*(Design Due: 21 Dec)* | Wire & verify voltage divider; flash ESP32 firmware; measure MQ-2 warm-up; start multi-session data collection. | Freeze `schemas.py` & `config/`; build FastAPI ingestion, SQLite store, health monitor & `replay.py` v1. | Build `record.py` & `features.py`; finish dataset (≥8 sessions) & lock 2 held-out sessions; initial RF/LR/SVM + fixed-threshold baseline. | Build `fuzzy.py`, `decision.py`, `explain.py` & Streamlit v1 (login, status, charts, explanation, disclaimer). | **Gate 1 (20 Dec):** End-to-end PoC working via Replay + Live node; submit Design PDF **21 Dec**. |
+| **Sprint 1: Bring-Up & PoC**<br>14 – 21 Dec<br>*(Design Due: 21 Dec)* | Wire & verify voltage divider; flash ESP32 firmware; measure MQ-2 warm-up; start multi-session data collection. | Freeze `schemas.py` & `config/`; build FastAPI ingestion, SQLite store, health monitor & `replay.py` v1. | Build `record.py` & `features.py`; finish dataset (≥8 sessions) & lock 2 held-out sessions; initial RF/LR/SVM + fixed-threshold baseline. | Build `fuzzy.py`, `decision.py`, `explain.py` & Vue.js Dashboard v1 (login, status, charts, explanation, disclaimer). | **Gate 1 (20 Dec):** End-to-end PoC working via Replay + Live node; submit Design PDF **21 Dec**. |
 | **Sprint 2: Hardening & Human Loop**<br>22 Dec – 4 Jan | Verify LED/buzzer mute sync & 10 s watchdog on physical ESP32; finalize sample CSVs in `data/samples/`. | Add `X-Device-Key`, login auth, reboot recovery, fail-safe wrapper; `FT-01`–`FT-10`, `FT-15`, `FT-16`. | Tune final ML model + baselines on train folds; generate Model Card, Data Dictionary, Data Sheet; build `evaluate.py`. | Add Confirm/Mute/Mark False Alarm + audit view + Backend Unavailable UI; re-fit fuzzy MFs on train folds; `S1`–`S5` & `C6` tests. | **Gate 2 (4 Jan):** All **M** functional requirements integrated; unit & regression tests green. |
 | **Sprint 3: Evaluation & Fault Suite**<br>5 – 11 Jan<br>*(Eval Due: 11 Jan)* | Run physical fault demos (`FT-01`–`FT-05`, `FT-09`: unplug node, disconnect DHT22, restart backend). | Run 2-hour soak test (`NFR-P-03`); verify full `FT-01`–`FT-17` pass rate. | Run locked held-out evaluation once (`evaluate.py`); compile C1–C4, subgroup (`RAI-03`) & FN/FA error analysis. | Run `C6` check on full eval set; run 3-person usability test; finish `user_guide.md` & RAI sections. | **Gate 3 (11 Jan):** Evaluation report complete; **17/17** fault tests passing. |
 | **Sprint 4: Report, Release & Demo**<br>12 – 21 Jan<br>*(Final Due: 21 Jan)* | Rehearse all 7 demo scenarios (`DS-01`–`DS-07`) + record backup video. | Clean-checkout test on fresh laptop; finalize Architecture/Security/Reliability report sections; tag `v1.0.0-final`. | Finalize Data/ML/Evaluation/Error Analysis report sections & reproducibility check. | Finalize Cognitive Design/UI/RAI/Limitations sections, slides & AI-use statements. | **Gate 4 (19 Jan):** Full dry run; submit tagged release, Report PDF & present **21 Jan**. |

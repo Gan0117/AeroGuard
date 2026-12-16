@@ -6,7 +6,7 @@ This file is the primary operational guide for AI coding agents and contributors
 
 ## 1. Project Identity & Hard Scope Boundaries
 
-- **What AeroGuard is:** A local, explainable multi-sensor screening prototype (ESP32 + MQ-2 + DHT22 + Python FastAPI + `scikit-learn` + `scikit-fuzzy` + Streamlit) that combines ML classification, Mamdani fuzzy inference, and explicit decision rules to reduce nuisance alerts without losing gas/smoke sensitivity.
+- **What AeroGuard is:** A local, explainable multi-sensor screening prototype (ESP32 + MQ-2 + DHT22 + Python FastAPI + `scikit-learn` + `scikit-fuzzy` + Vue.js) that combines ML classification, Mamdani fuzzy inference, and explicit decision rules to reduce nuisance alerts without losing gas/smoke sensitivity.
 - **Canonical Reference Docs:**
   - Requirements: `docs/requirement.md`
   - Implementation Plan & Work Split: `docs/implementation_plan.md`
@@ -31,8 +31,8 @@ aeroguard/
 │   ├── schemas.py                 # [Shared Contract] Frozen Pydantic v2 models
 │   ├── backend/                   # [Module 1: CMP-2] FastAPI, auth, config_loader, health, storage (SQLite WAL), pipeline_runner, replay, serial_bridge
 │   ├── ml/                        # [Module 2: CMP-3a/5] features, classifier, train, baselines, record, evaluate
-│   ├── reasoning/                 # [Module 3: CMP-3b] fuzzy, decision, explain
-│   └── dashboard/                 # [Module 3: CMP-4] Streamlit UI
+│   └── reasoning/                 # [Module 3: CMP-3b] fuzzy, decision, explain
+├── frontend/                      # [Module 3: CMP-4] Vue.js (Vite) Dashboard UI
 ├── models/                        # [Module 2] Versioned model_vX.joblib + model_card_vX.json
 ├── data/
 │   ├── raw/                       # [Shared] Immutable raw session CSVs (NEVER edit in place)
