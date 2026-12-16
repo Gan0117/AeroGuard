@@ -229,3 +229,7 @@ config/.env
 
 # PlatformIO (VS Code ESP32 build cache)
 .pio/
+
+# Synthetic bootstrap data & local evaluation reports (Phase 3)
+data/synthetic/
+reports/

@@ -193,6 +193,11 @@ class PipelineRunner:
             self._latest_health = health_state
 
             if health_state.status != "OK":
+                if health_state.status == "WARMING_UP" and hasattr(self._reasoning_fn, "observe_sample"):
+                    try:
+                        self._reasoning_fn.observe_sample(msg, health_state, ref)  # type: ignore[attr-defined]
+                    except Exception:  # noqa: BLE001
+                        logger.exception("Error observing warm-up sample")
                 decision = self._health_to_decision(health_state)
             elif self._reasoning_fn is None:
                 decision = DecisionResult(

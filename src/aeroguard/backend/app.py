@@ -25,6 +25,7 @@ from aeroguard.backend.health import DeviceHealthMonitor
 from aeroguard.backend.pipeline_runner import PipelineRunner, ReasoningHook
 from aeroguard.backend.replay import ReplayRunner, ReplayValidationError
 from aeroguard.backend.storage import AeroGuardStorage
+from aeroguard.reasoning.decision import LiveCognitivePipeline
 from aeroguard.schemas import (
     FalseAlarmRequest,
     HealthResponse,
@@ -63,6 +64,8 @@ def create_app(
     dashboard_password: Optional[str] = None,
     clock: Optional[Callable[[], datetime]] = None,
     reasoning_fn: Optional[ReasoningHook] = None,
+    enable_cognitive: bool = False,
+    model_path: Optional[Path] = Path("models/model_v0_synthetic.joblib"),
     samples_dir: Path = Path("data/samples"),
 ) -> FastAPI:
     """Build and configure the AeroGuard FastAPI application."""
@@ -85,11 +88,15 @@ def create_app(
 
     storage = AeroGuardStorage(resolved_db)
     health = DeviceHealthMonitor(cfg.system.device_health, clock=utc_clock)
+    resolved_reasoning = reasoning_fn
+    if resolved_reasoning is None and enable_cognitive:
+        resolved_reasoning = LiveCognitivePipeline(cfg, model_path=model_path)
+
     runner = PipelineRunner(
         app_config=cfg,
         storage=storage,
         health=health,
-        reasoning_fn=reasoning_fn,
+        reasoning_fn=resolved_reasoning,
         clock=utc_clock,
     )
     replay_runner = ReplayRunner(runner)
@@ -219,7 +226,7 @@ def create_app(
             out_of_order_count=ctx.health.out_of_order_count,
             current_status=status_snap.status,
             rule_config_version=ctx.app_config.rule_config_version,
-            model_version="none",
+            model_version=getattr(resolved_reasoning, "model_version", "none"),
         )
 
     @app.post("/api/v1/episodes/{episode_id}/confirm")
@@ -302,7 +309,7 @@ def create_app(
 
 def main() -> None:
     secrets = load_runtime_secrets()
-    app = create_app()
+    app = create_app(enable_cognitive=True)
     uvicorn.run(app, host=secrets.host, port=secrets.port)
 
 

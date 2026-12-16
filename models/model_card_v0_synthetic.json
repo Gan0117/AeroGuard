@@ -1,0 +1,92 @@
+{
+  "model_version": "v0_synthetic",
+  "trained_at_utc": "2026-12-15T16:09:23.466738+00:00",
+  "data_dir": "data\\synthetic",
+  "is_synthetic_placeholder": true,
+  "seed": 42,
+  "selected_model": "random_forest",
+  "selection_rationale": "Random Forest primary candidate (FR-ML-02) wrapped in a StandardScaler sklearn Pipeline for non-linear multi-sensor boundary separation on laptop CPU.",
+  "hyperparameters": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": null,
+    "criterion": "gini",
+    "max_depth": 12,
+    "max_features": "sqrt",
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "n_estimators": 150,
+    "n_jobs": 1,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "feature_columns": [
+    "g_mean",
+    "g_std",
+    "g_max",
+    "gas_dev_pct",
+    "gas_rate_pct_s",
+    "t_mean",
+    "t_dev",
+    "temp_rate_c_min",
+    "h_mean",
+    "h_dev",
+    "hum_rate_rh_s"
+  ],
+  "class_names": [
+    "gas",
+    "interference",
+    "normal",
+    "smoke"
+  ],
+  "train_sessions": [
+    "SYN_S01",
+    "SYN_S02",
+    "SYN_S03",
+    "SYN_S04",
+    "SYN_S05",
+    "SYN_S06"
+  ],
+  "held_out_sessions": [
+    "SYN_S07",
+    "SYN_S08"
+  ],
+  "train_windows_count": 2880,
+  "cv_comparison": {
+    "random_forest": {
+      "cv_macro_f1": 0.9096,
+      "cv_hazard_recall": 0.8764,
+      "cv_fit_time_s": 4.5906
+    },
+    "logistic_regression": {
+      "cv_macro_f1": 0.8981,
+      "cv_hazard_recall": 0.8583,
+      "cv_fit_time_s": 0.322
+    },
+    "svm": {
+      "cv_macro_f1": 0.8966,
+      "cv_hazard_recall": 0.8569,
+      "cv_fit_time_s": 3.3011
+    }
+  },
+  "fixed_threshold_params": {
+    "gas_dev_threshold_pct": 20.0,
+    "consecutive_windows": 5
+  },
+  "cpu_train_time_s": 1.0458,
+  "cpu_inference_median_ms": 17.1423,
+  "cpu_inference_p95_ms": 18.7945,
+  "environment": {
+    "python": "3.12.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "scikit_learn": "1.9.1"
+  },
+  "model_artefact": "models\\model_v0_synthetic.joblib"
+}
