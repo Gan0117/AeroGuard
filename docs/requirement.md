@@ -5,8 +5,8 @@
 | Project | AeroGuard: An Explainable Multi-Sensor System for Gas and Smoke Event Screening |
 | Course | SCSE3103 Cognitive Computing, Semester I 2026/2027 |
 | Group | DNF — Gan Rui En, Lee Ming Da, Tan Choon Da |
-| Version | 0.2 (Phase 2 design) |
-| Date | 15 December 2026 |
+| Version | 0.3 (Phase 2 design) |
+| Date | 19 December 2026 |
 | Source documents | Project Proposal (Phase 1); SCSE3103 Project Instruction ver 1.0 |
 
 **How to read this document.** Each requirement has an ID, a priority and a verification method. Priority uses **M** (must have: needed to meet the course minimum or a proposal commitment), **S** (should have) and **C** (could have, only if time allows). Verification uses **T** (automated test), **D** (demonstration), **I** (inspection of code, logs or documents) and **A** (analysis of evaluation results).
@@ -94,7 +94,7 @@ Feature extraction (sliding window)
 | CMP-1 | Sensor node firmware | ESP32 C++ (VS Code + PlatformIO) | Sample sensors, send telemetry, drive LED and buzzer |
 | CMP-2 | Backend service | Python, FastAPI, Pydantic | Ingest, validate, store, run the reasoning pipeline, expose an API |
 | CMP-3 | Reasoning pipeline | scikit-learn, scikit-fuzzy | Features, classifier, fuzzy inference, decision rules, explanations |
-| CMP-4 | Dashboard | Streamlit | Status, trends, explanations, review actions, event history |
+| CMP-4 | Dashboard | Vue.js (Vite) *(planned, not yet implemented; initial Streamlit PoC in Phase 2)* | Status, trends, explanations, review actions, 1x sample replay, event history |
 | CMP-5 | Data and evaluation tools | Python CLI, pytest | Recording, labelling, replay, training, evaluation, fault tests |
 
 ### 3.3 Definitions
@@ -470,7 +470,7 @@ These map to Section 8 of the Project Instruction.
 - No ignition and no open flame in any test or demonstration. Smoke is shown by replay unless a suitable facility is approved.
 - Physical tests follow a procedure approved by the lecturer or laboratory staff: small fixed releases, ventilation, and no direct spray onto the sensor.
 - Team of three. Deadlines: design 21 December 2026; prototype, report and presentation 21 January 2027.
-- Technology stack: ESP32 C++ (VS Code + PlatformIO), Python, scikit-learn, scikit-fuzzy, FastAPI, Pydantic, Streamlit, pytest, GitHub.
+- Technology stack: ESP32 C++ (VS Code + PlatformIO), Python, scikit-learn, scikit-fuzzy, FastAPI, Pydantic, Vue.js (Vite; planned, not yet implemented — initial Streamlit PoC in Phase 2), SQLite (WAL), pytest, GitHub.
 
 ### 8.2 Assumptions
 
@@ -608,3 +608,4 @@ Missing a provisional target does not fail the project. It must be reported hone
 | --- | --- | --- |
 | 0.1 | 16 November 2026 | First draft derived from the Phase 1 proposal and the Project Instruction |
 | 0.2 | 15 December 2026 | Locked in OI-01 (USB serial only), OI-12 (single RGB LED), and OI-13 (SQLite + CSV); synced Sprint 1–4 timeline, ownership, and open-item dates with `implementation_plan.md` |
+| 0.3 | 19 December 2026 | Synced CMP-4 dashboard technology with `system_architecture.md` and `implementation_plan.md` (Vue.js/Vite planned migration from initial Streamlit PoC) and SQLite (WAL) runtime stack |

@@ -99,7 +99,7 @@ def _recommended_action(status: SystemStatus) -> str:
     if status == SystemStatus.MONITORING:
         return "Recommended action: no immediate intervention needed; the system will keep watching."
     if status == SystemStatus.FAULT:
-        return "Recommended action: check the sensor wiring and power connection before relying on readings."
+        return "Recommended action: check the sensor wiring, power connection, and backend model or configuration before relying on readings."
     if status == SystemStatus.UNAVAILABLE:
         return "Recommended action: check the USB cable and verify the serial bridge is running."
     if status == SystemStatus.WARMING_UP:
@@ -163,6 +163,8 @@ def generate_explanation(
                 else:
                     rule_clauses.append(f"{rid} (strength {strength:.2f})")
             parts.append("Fired fuzzy rules: " + "; ".join(rule_clauses) + ".")
+        else:
+            parts.append("No fuzzy rule matched the current sensor pattern; manual review is required.")
         parts.append(
             f"Alert priority score is {fuzzy.aps:.1f} out of 100 ({fuzzy.aps_band} priority band)."
         )
