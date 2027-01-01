@@ -45,6 +45,7 @@ aeroguard/
 │   │   ├── classifier.py          # Inference wrapper (predicted class + model_scores)
 │   │   ├── train.py               # Reproducible GroupKFold training + Model Card generator
 │   │   ├── baselines.py           # Fixed-threshold & ML-only baselines
+│   │   ├── synthetic.py           # Synthetic session generator for hardware-free PoC/testing
 │   │   ├── record.py              # Session/trial recording & labelling CLI
 │   │   └── evaluate.py            # 3-way comparison + fuzzy ablation + full metrics/error report
 │   └── reasoning/                 # [Module 3] Fuzzy Engine, Decision Rules & Explanations (CMP-3b)
@@ -74,7 +75,7 @@ aeroguard/
 | **Feature Vector** | Module 2 (`features.py`) → Module 2 (ML) & Module 3 (Fuzzy/Explain) | `FeatureWindow`: `is_complete`, `sample_count`, `g_mean`, `g_std`, `g_max`, `gas_dev_pct`, `gas_rate_pct_s`, `t_mean`, `t_dev`, `temp_rate_c_min`, `h_mean`, `h_dev`, `hum_rate_rh_s`, `clean_air_ref`. |
 | **Classifier Output** | Module 2 (`classifier.py`) → Module 3 (`decision.py`) | `PredictionResult`: `predicted_class` (`normal`/`interference`/`gas`/`smoke`), `model_scores: dict[str, float]`, `model_version: str`. |
 | **Reasoning Output** | Module 3 (`decision.py` + `explain.py`) → Module 1 (`storage.py` & API) | `DecisionResult`: `status` (7-state enum), `episode_id`, `aps`, `aps_band`, `fired_rules`, `fusion_cell`, `override_applied`, `health_cause`, `explanation_text`, `rule_config_version`. |
-| **Backend ↔ Dashboard / Node API** | Module 1 ↔ Module 3 & Shared Node | `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/health`, `POST /api/v1/episodes/{id}/{confirm\|mute\|false-alarm}`, `POST /api/v1/replay/{start\|stop}`. |
+| **Backend ↔ Dashboard / Node API** | Module 1 ↔ Module 3 & Shared Node | `GET /api/v1/status`, `GET /api/v1/readings?minutes=5`, `GET /api/v1/events`, `GET /api/v1/audit` (#24), `GET /api/v1/health`, `POST /api/v1/episodes/{id}/{confirm\|mute\|false-alarm}`, `GET /api/v1/replay/samples` (#24), `GET /api/v1/replay/status` (#24), `POST /api/v1/replay/{start\|stop}`. |
 
 ### 1.3 Hardware-Free Development Workflow (Before Physical Sensors Arrive)
 

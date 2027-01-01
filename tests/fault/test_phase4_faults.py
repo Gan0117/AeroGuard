@@ -6,11 +6,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+import httpx
 from fastapi.testclient import TestClient
 
 from aeroguard.backend.app import create_app
 from aeroguard.backend.config_loader import load_app_config
-from aeroguard.dashboard.app import DashboardApiClient
 from aeroguard.reasoning.decision import DecisionEngine
 from aeroguard.reasoning.explain import verify_explanation_faithfulness
 from aeroguard.reasoning.fuzzy import MamdaniFuzzyEngine
@@ -46,11 +46,20 @@ class _FakeClock:
 
 
 def test_ft10_dashboard_reports_backend_unavailable_when_unreachable():
-    """FT-10 / FR-UI-11: Unreachable backend returns backend_available=False and never stale data."""
-    client = DashboardApiClient(base_url="http://127.0.0.1:59999", token="tok", timeout=0.3)
-    res = client.get_status()
-    assert res["backend_available"] is False
-    assert res["data"] is None
+    """FT-10 / FR-UI-11: Unreachable backend fails closed (HTTP error) and Vue.js client clears stale status."""
+    try:
+        httpx.get("http://127.0.0.1:59999/api/v1/status", timeout=0.3)
+        raised = False
+    except httpx.HTTPError:
+        raised = True
+    assert raised is True
+
+    # Vue.js client (tested in frontend/src/api.test.js) must map failures to backendAvailable=false & null status
+    api_js = Path("frontend/src/api.js").read_text(encoding="utf-8")
+    app_vue = Path("frontend/src/App.vue").read_text(encoding="utf-8")
+    assert "backendAvailable: false" in api_js
+    assert "Backend Unavailable" in app_vue
+    assert "status.value = null" in app_vue
 
 
 def test_ft13_interference_does_not_suppress_subsequent_alert():

@@ -9,7 +9,7 @@ Course: SCSE3103 Cognitive Computing (Semester I 2026/2027) · Group DNF (Gan Ru
 
 ## 1. Environment Setup (Python 3.11)
 
-Use **Python 3.11** for full wheel compatibility with `scikit-learn`, `scikit-fuzzy`, `scipy`, and `streamlit`.
+Use **Python 3.11** for full wheel compatibility with `scikit-learn`, `scikit-fuzzy`, `scipy`, and `fastapi`, plus **Node.js 18+** for the Vue.js (Vite) dashboard in `frontend/`.
 
 ### First-Time Setup (Windows PowerShell)
 
@@ -32,6 +32,12 @@ py -3.11 -m venv .venv
 
 # Run unit tests
 pytest -v
+
+# Start Vue.js (Vite) dashboard (separate terminal; requires Node.js 18+)
+cd frontend
+npm install
+npm run dev
+# Open http://127.0.0.1:5173 (proxies /api -> http://127.0.0.1:8000)
 ```
 
 ### Secrets & Local Configuration
@@ -169,9 +175,9 @@ AeroGuard/
 ├── src/aeroguard/
 │   ├── schemas.py             # Shared Pydantic contracts (Section 5)
 │   ├── backend/               # Module 1: FastAPI, health monitor, SQLite, replay, serial_bridge
-│   ├── ml/                    # Module 2: record.py, features, ML classifier, baselines, eval
-│   ├── reasoning/             # Module 3: Mamdani fuzzy engine, decision rules, explanations
-│   └── dashboard/             # Module 3: Streamlit dashboard
+│   ├── ml/                    # Module 2: record.py, features, synthetic.py, ML classifier, baselines, eval
+│   └── reasoning/             # Module 3: Mamdani fuzzy engine, decision rules, explanations
+├── frontend/                  # Module 3: Vue.js (Vite) dashboard (http://127.0.0.1:5173)
 ├── data/
 │   ├── raw/                   # Immutable raw session CSVs & metadata JSONs
 │   ├── labels/                # Separate label-correction files (FR-DC-08)

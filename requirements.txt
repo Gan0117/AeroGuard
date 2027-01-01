@@ -1,5 +1,4 @@
-﻿altair==6.4.0
-annotated-doc==0.0.7
+﻿annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
@@ -34,7 +33,6 @@ pyarrow==26.0.1
 pydantic==2.14.4
 pydantic-settings==2.16.4
 pydantic_core==2.50.5
-pydeck==0.9.4
 Pygments==2.21.0
 pyserial==3.5
 pytest==9.2.0
@@ -49,7 +47,6 @@ scikit-fuzzy==0.5.0
 scikit-learn==1.9.1
 scipy==1.17.1
 starlette==1.10.0
-streamlit==1.68.0
 threadpoolctl==3.8.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
