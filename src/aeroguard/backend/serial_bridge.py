@@ -165,7 +165,14 @@ def run_serial_bridge(
     with httpx.Client(timeout=5.0) as client:
         while True:
             try:
-                with serial.Serial(port=port, baudrate=baud, timeout=1.0) as ser:
+                ser = serial.Serial()
+                ser.port = port
+                ser.baudrate = baud
+                ser.timeout = 1.0
+                ser.dtr = False
+                ser.rts = False
+                ser.open()
+                try:
                     ser.reset_input_buffer()
                     print(f"[serial_bridge] Connected to {port} @ {baud} baud -> {endpoint}")
                     while True:
@@ -198,6 +205,8 @@ def run_serial_bridge(
                                 print(f"[serial_bridge] HTTP {resp.status_code}: {resp.text}")
                         except httpx.HTTPError as exc:
                             print(f"[serial_bridge] Backend connection error: {exc}")
+                finally:
+                    ser.close()
             except serial.SerialException as exc:
                 print(f"[serial_bridge] Serial disconnected ({exc}); retrying in 2s...")
                 time.sleep(2.0)
