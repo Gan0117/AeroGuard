@@ -406,7 +406,7 @@ All module boundaries communicate through strictly validated Pydantic v2 models 
 | --- | --- | --- |
 | **`TelemetryMessage`** | Node / Replay → Module 1 (`app.py`) | `device_id: str`, `fw_version: str`, `seq: int >= 0`, `uptime_ms: int >= 0`, `g_raw: int [0..4095]`, `t_c: float [-40..80] \| None`, `h_rh: float [0..100] \| None`, `dht_ok: bool` (validator enforces `t_c is None and h_rh is None` when `dht_ok=False`, and non-null when `dht_ok=True`). |
 | **`HealthState`** | Module 1 (`health.py`) → Module 1 & 3 | `status: Literal['OK', 'WARMING_UP', 'UNAVAILABLE', 'FAULT']`, `cause: str \| None`, `warmup_remaining_s: int`, `seconds_since_last_msg: float`. |
-| **`FeatureWindow`** | Module 2 (`features.py`) → Module 2 (ML) & Module 3 (Fuzzy/Explain) | `is_complete: bool`, `sample_count: int`, `clean_air_ref: float`, `g_mean: float`, `g_std: float`, `g_max: float`, `gas_dev_pct: float`, `gas_rate_pct_s: float`, `t_mean: float`, `t_dev: float`, `temp_rate_c_min: float`, `h_mean: float`, `h_dev: float`, `hum_rate_rh_s: float`. |
+| **`FeatureWindow`** | Module 2 (`features.py`) → Module 2 (ML) & Module 3 (Fuzzy/Explain) | `is_complete: bool`, `sample_count: int`, `clean_air_ref: float`, `g_mean: float`, `g_std: float`, `g_max: float`, `gas_dev_pct: float`, `gas_rate_pct_s: float`, `t_mean: Optional[float]`, `t_dev: Optional[float]`, `temp_rate_c_min: Optional[float]`, `h_mean: Optional[float]`, `h_dev: Optional[float]`, `hum_rate_rh_s: Optional[float]`. |
 | **`PredictionResult`** | Module 2 (`classifier.py`) → Module 3 (`decision.py`) | `predicted_class: Literal['normal', 'interference', 'gas', 'smoke']`, `model_scores: dict[str, float]`, `model_version: str`. |
 | **`FuzzyResult`** | Module 3 (`fuzzy.py`) → Module 3 (`decision.py`, `explain.py`) | `aps: float [0..100]`, `aps_band: Literal['low', 'moderate', 'high']`, `fired_rules: dict[str, float]` (only rules with firing strength > 0). |
 | **`DecisionResult`** | Module 3 (`decision.py` + `explain.py`) → Module 1 (`storage.py` & API) | `status: SystemStatus` (7-state enum), `episode_id: str \| None`, `aps: float \| None`, `aps_band: str \| None`, `fired_rules: dict[str, float]`, `fusion_cell: str \| None`, `override_applied: bool`, `health_cause: str \| None`, `explanation_text: str`, `rule_config_version: str`. |
@@ -462,9 +462,9 @@ A single implementation serves live operation, replay, training, and evaluation 
 ### 4.4 Decision Precedence, 3×3 Fusion Table & State Machine (`decision.py`)
 
 Decision evaluation follows strict top-down precedence (`FR-DR-01`):
-1. **Device Health (`UNAVAILABLE` > `FAULT` > `WARMING_UP`):** Always overrides ML/Fuzzy outputs; an incomplete or stale window can never produce `NORMAL`.
+1. **Device Health (`UNAVAILABLE` > `FAULT` > `WARMING_UP`):** Always overrides ML/Fuzzy outputs. After warm-up completes, if the initial 10 s sliding window is still incomplete (`< 80%` expected `G` samples or missing `T`/`H`, `FR-FE-07` / `FR-DH-05`), `decision.py` safely transitions to `REVIEW_REQUIRED` (never `NORMAL`) until a complete window is available.
 2. **Safety Override (`FR-DR-03`):** If `gas_dev_pct > 60%` FS, immediately force `ALERT` regardless of classifier prediction (`FT-14`).
-3. **Hybrid 3×3 Fusion Table (`FR-DR-02`):**
+3. **Fail-Safe & Hybrid 3×3 Fusion Table (`NFR-R-01`, `FR-DR-02`):** Missing ML model artefacts in `hybrid`/`ml_only` modes fail safe to `FAULT` (`NFR-R-01`); unmatched zero-rule fuzzy evaluations (`fired_rules == {}`) route conservatively to `REVIEW_REQUIRED` (`fusion_cell="no_rule_fired"`). Otherwise, the 3×3 table applies:
 
 | Classifier Prediction | APS `low` (<35) | APS `moderate` (35–<65) | APS `high` (≥65) |
 | --- | :---: | :---: | :---: |
@@ -533,10 +533,13 @@ stateDiagram-v2
 | `GET /api/v1/status` | Session Token or `X-Device-Key` | Dashboard / Serial Bridge | Current status, active `episode_id`, `aps`, `aps_band`, `predicted_class`, `model_scores`, `fired_rules`, `explanation_text`, `source` (`live`/`replay`), `mute_remaining_s`, device health. |
 | `GET /api/v1/readings?minutes=5` | Session Token | Dashboard | Time-series array of `G`, `T`, `H`, `clean_air_ref` for 5-min live charts (`FR-UI-02`). |
 | `GET /api/v1/events?limit=100` | Session Token | Dashboard | Paginated `event_log` joined with `episodes` and `audit_log` review actions (`FR-UI-07`). |
+| `GET /api/v1/audit?limit=100` | Session Token | Dashboard | Paginated append-only `audit_log` entries (`login`, `confirm`, `mute`, `mute_expired`, `mark_false_alarm`; tracked in #24). |
 | `GET /api/v1/health` | Session Token | Dashboard / Maintainer | Backend uptime, last message UTC, rejected/duplicate/out-of-order counters, active config hash & model version (`FR-BE-09`). |
 | `POST /api/v1/episodes/{id}/confirm` | Session Token | Dashboard | Records operator confirmation in `episodes` & `audit_log` (`FR-HR-01`). |
 | `POST /api/v1/episodes/{id}/mute` | Session Token | Dashboard | Starts 5-min episode-scoped buzzer mute (`FR-HR-02`–`04`); never alters status, LED, or logging. |
 | `POST /api/v1/episodes/{id}/false-alarm` | Session Token | Dashboard | Marks episode as suspected false alarm with length-limited, escaped note (`FR-HR-05`, `NFR-S-06`). |
+| `GET /api/v1/replay/samples` | Session Token | Dashboard | Lists validated `.csv` filenames in `data/samples/` for the Vue.js replay selector (tracked in #24). |
+| `GET /api/v1/replay/status` | Session Token | Dashboard | Returns current `ReplayControlResponse` (`running`, `filename`, `speed`, `processed_rows`; tracked in #24). |
 | `POST /api/v1/replay/{start\|stop}` | Session Token | Dashboard | Starts or stops 1x replay of a validated sample CSV from `data/samples/` (`source="replay"`; read-only wrt detection configs per `NFR-S-07`). |
 
 ### 5.2 Live Ingestion, Alert & Human-Mute Sequence Diagram

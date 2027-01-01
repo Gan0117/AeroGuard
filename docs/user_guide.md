@@ -17,11 +17,13 @@
    .\.venv\Scripts\python.exe -m aeroguard.backend.app
    ```
 
-3. **Terminal 2 — Start the Streamlit Dashboard:**
+3. **Terminal 2 — Start the Vue.js (Vite) Dashboard:**
    ```powershell
-   .\.venv\Scripts\streamlit.exe run src\aeroguard\dashboard\app.py
+   cd frontend
+   npm install
+   npm run dev
    ```
-   Open `http://127.0.0.1:8501` in your browser and sign in with your `.env` credentials (`operator`).
+   Open `http://127.0.0.1:5173` in your browser and sign in with your `.env` credentials (`operator`). Vite automatically proxies `/api` requests to the local FastAPI backend (`http://127.0.0.1:8000`).
 
 4. **Terminal 3 — Stream Live Telemetry (Mock or Physical ESP32):**
    - **Without hardware (`--mock`):**
@@ -33,7 +35,7 @@
      ```powershell
      .\.venv\Scripts\python.exe -m aeroguard.backend.serial_bridge --port COM3
      ```
-   - **Or use the Replay Demo tab (`DS-06`):** Inside the Streamlit dashboard, open **Replay Demo**, pick `smoke_replay_sample.csv` or `multi_event_demo.csv`, and click **Start Replay** (`source='replay'`).
+   - **Or use the 1x Sample Replay panel (`DS-06`):** Inside the Vue.js dashboard, locate **Event History & 1x Sample Replay**, pick `smoke_replay_sample.csv` or `multi_event_demo.csv`, and click **Start 1x** (`source='replay'`).
 
 ---
 
