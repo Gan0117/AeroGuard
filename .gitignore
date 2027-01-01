@@ -233,3 +233,7 @@ config/.env
 # Synthetic bootstrap data & local evaluation reports (Phase 3)
 data/synthetic/
 reports/
+
+# Frontend (Vue.js / Vite)
+frontend/node_modules/
+frontend/dist/

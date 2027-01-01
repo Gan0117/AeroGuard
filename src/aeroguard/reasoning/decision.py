@@ -109,6 +109,7 @@ class DecisionEngine:
 
         override_applied = False
         fusion_cell: Optional[str] = None
+        health_cause: Optional[str] = None
         override_thresh = cfg.fusion.override_gas_dev_pct
 
         # 3. Safety Override (FR-DR-03, FT-14)
@@ -118,15 +119,22 @@ class DecisionEngine:
             fusion_cell = "override"
         elif active_mode == "hybrid":
             if pred_res is None or fuzzy_res is None:
-                status = SystemStatus.REVIEW_REQUIRED
+                # NFR-R-01: internal reasoning error (missing model) must fail safe to FAULT
+                status = SystemStatus.FAULT
                 fusion_cell = "missing_model"
+                health_cause = "ML classifier model is unavailable; failing safe to FAULT."
+            elif not fuzzy_res.fired_rules:
+                status = SystemStatus.REVIEW_REQUIRED
+                fusion_cell = "no_rule_fired"
             else:
                 cls_key = pred_res.predicted_class.value
                 status = cfg.fusion.fusion_table[cls_key][fuzzy_res.aps_band]
                 fusion_cell = f"{cls_key}:{fuzzy_res.aps_band}"
         elif active_mode == "ml_only":
             if pred_res is None:
-                status = SystemStatus.REVIEW_REQUIRED
+                status = SystemStatus.FAULT
+                fusion_cell = "missing_model"
+                health_cause = "ML classifier model is unavailable; failing safe to FAULT."
             elif pred_res.predicted_class in (EventClass.GAS, EventClass.SMOKE):
                 status = SystemStatus.ALERT
             elif pred_res.predicted_class == EventClass.INTERFERENCE:
@@ -135,7 +143,10 @@ class DecisionEngine:
                 status = SystemStatus.NORMAL
         elif active_mode == "fuzzy_only":
             assert fuzzy_res is not None
-            if fuzzy_res.aps_band == "high":
+            if not fuzzy_res.fired_rules:
+                status = SystemStatus.REVIEW_REQUIRED
+                fusion_cell = "no_rule_fired"
+            elif fuzzy_res.aps_band == "high":
                 status = SystemStatus.ALERT
             elif fuzzy_res.aps_band == "moderate":
                 status = SystemStatus.REVIEW_REQUIRED
@@ -158,6 +169,7 @@ class DecisionEngine:
             fuzzy=fuzzy_res,
             override_applied=override_applied,
             override_threshold_pct=override_thresh,
+            health_cause=health_cause,
         )
 
         return DecisionResult(
@@ -170,6 +182,7 @@ class DecisionEngine:
             feature_values=window.model_dump(),
             fusion_cell=fusion_cell,
             override_applied=override_applied,
+            health_cause=health_cause,
             explanation_text=explanation,
             model_version=self.model_version,
             rule_config_version=cfg.rule_config_version,
