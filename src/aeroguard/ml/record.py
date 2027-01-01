@@ -160,9 +160,19 @@ def _mock_telemetry_generator(state: RecorderState):
 
 
 def _serial_telemetry_generator(port: str, baud: int, state: RecorderState):
-    """Yields newline-delimited JSON lines from an ESP32 serial port."""
-    with serial.Serial(port=port, baudrate=baud, timeout=1.0) as ser:
-        # Flush partial boot garbage
+    """Yields newline-delimited JSON lines from an ESP32 serial port.
+
+    Keeps DTR/RTS de-asserted on open so CP210x/CH340 ESP32 auto-reset circuits
+    do not hold the board in reset on Windows.
+    """
+    ser = serial.Serial()
+    ser.port = port
+    ser.baudrate = baud
+    ser.timeout = 1.0
+    ser.dtr = False
+    ser.rts = False
+    ser.open()
+    try:
         ser.reset_input_buffer()
         while not state.stop_event.is_set():
             raw_bytes = ser.readline()
@@ -171,6 +181,8 @@ def _serial_telemetry_generator(port: str, baud: int, state: RecorderState):
             line = raw_bytes.decode("utf-8", errors="replace").strip()
             if line:
                 yield line
+    finally:
+        ser.close()
 
 
 def _reader_worker(line_iter, state: RecorderState, csv_writer: csv.DictWriter, csv_file) -> None:
